@@ -76,7 +76,7 @@ kill and the all-clear. Nightly backups of data/ are pulled to the
 laptop (`deploy/linux/backup.py`, `deploy/laptop/pull_backups.py`); the laptop also watches
 that the server is alive (`deploy/laptop/server_watch.py`). Dashboard (2026-10-18 layout): Today
 (NSE/BSE, opens with earnings-drift calls), Crypto, Scoreboard, Markets, Review, Research; the
-research lab is mounted at `/lab` under the same origin/port.
+research lab is mounted at `/lab` under the same origin/port. From 2026-12-03 ~16:45 the NSE and BSE websites (Akamai) answer this server with 403 (nsearchives.nseindia.com still works); the results calendar, filings watch and the results-short, IPO and convergence trials depend on it, and stored results dates end 2027-01-18, so drift calls would stop in the Jan-Feb season if it persists. `scripts/run_hidden.py` now fails an NSE-site job once, then lets them try once every 6 hours (data/reports/nse_site_access.json; the weekly digest flags it); filings-watch is hourly. Do not route around the block; fetching from the owner's own connection is the owner's call.
 
 **What may alert (2026-10-18)**: `profit_gate.py` judges every setup per market daily on LIVE
 calls after costs (time-uniform confidence sequence, NSE+BSE pooled): TRADEABLE (lower bound >
