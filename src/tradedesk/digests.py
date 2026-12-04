@@ -516,6 +516,13 @@ def weekly(
     health = _json(root / REPORTS / "health.json")
     failing = health.get("failing") or []
     lines.append(f"Failing tasks now: {len(failing)}")
+    nse = _json(root / REPORTS / "nse_site_access.json")
+    if nse.get("blocked_since"):
+        lines.append(
+            f"NSE WEBSITE BLOCKED since {nse['blocked_since']} (last try {nse.get('last_try')}): "
+            "results dates, filings and the IPO/convergence/results-short trials are not "
+            "updating, so drift may miss calls. Retried every 6 hours."
+        )
     lines.append(
         f"(Rs figures: Rs {NOTIONAL_INR:,} per call, after every charge cut at the trade - "
         "STT, crypto TDS; year-end income tax not deducted)"

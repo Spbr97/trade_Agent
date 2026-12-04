@@ -325,6 +325,17 @@ def test_weekly_shows_each_trial_against_its_bar(tmp_path: Path) -> None:
     assert "Convergence" not in body
 
 
+def test_weekly_flags_a_blocked_nse_website(tmp_path: Path) -> None:
+    (tmp_path / "data/reports").mkdir(parents=True)
+    assert "NSE WEBSITE BLOCKED" not in digests.weekly(date(2026, 12, 4), root=tmp_path)[1]
+    (tmp_path / "data/reports/nse_site_access.json").write_text(
+        json.dumps({"blocked_since": "2026-12-03T16:45:00", "last_try": "2026-12-04T08:30:00"}),
+        encoding="utf-8",
+    )
+    body = digests.weekly(date(2026, 12, 4), root=tmp_path)[1]
+    assert "NSE WEBSITE BLOCKED since 2026-12-03T16:45:00" in body
+
+
 def test_verdict_date_counts_weekdays() -> None:
     assert digests._about(date(2026, 11, 20), 1, "sessions") == date(2026, 11, 23)
     assert digests._about(date(2026, 11, 20), 0, "sessions") == date(2026, 11, 20)

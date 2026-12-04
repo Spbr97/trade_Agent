@@ -797,7 +797,7 @@
           "first_date": "2026-10-17",
           "days": [],
           "every_days": 1,
-          "repeat_minutes": 15,
+          "repeat_minutes": 60,
           "repeat_for_minutes": 840,
           "enabled": true
         }
