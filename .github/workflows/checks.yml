@@ -29,6 +29,7 @@ jobs:
           enable-cache: true
 
       - name: Install
+        id: install
         run: uv sync --frozen
 
       - name: Sealed files unchanged
@@ -46,7 +47,9 @@ jobs:
       - name: Tests
         run: uv run pytest tests -q -p no:cacheprovider
 
+      # Runs even when the main tests fail, so one red step never hides the other's result.
       - name: Lab tests
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: uv run pytest tests_lab -q -p no:cacheprovider
         env:
           PYTHONPATH: .
