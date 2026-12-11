@@ -1,0 +1,52 @@
+# Checks on every pull request and every push to main: sealed files and the live contract
+# untouched, lint, and both test suites. Nothing here deploys, reads a secret or touches the
+# server. (2026-12-12: added after a reformatted sealed file broke the nightly job for four days
+# in October without any test noticing.)
+name: checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+          enable-cache: true
+
+      - name: Install
+        run: uv sync --frozen
+
+      - name: Sealed files unchanged
+        run: uv run python scripts/sealed_files.py
+
+      - name: Live contracts match the code
+        run: uv run python deploy/linux/check_live_contracts.py --root . --no-alert
+
+      # The ten known errors sit in sealed files, which must not be reformatted (CLAUDE.md).
+      - name: Lint
+        run: >-
+          uv run ruff check .
+          --extend-exclude tradedesk_lab/osr_selectors.py,tradedesk_lab/osr_selection_population.py,tradedesk_lab/osr_selector_race.py,tradedesk_lab/portable.py,tests_lab/test_osr_selectors.py,tests_lab/test_osr_selection_population.py,tests_lab/test_osr_selector_race.py
+
+      - name: Tests
+        run: uv run pytest tests -q -p no:cacheprovider
+
+      - name: Lab tests
+        run: uv run pytest tests_lab -q -p no:cacheprovider
+        env:
+          PYTHONPATH: .
