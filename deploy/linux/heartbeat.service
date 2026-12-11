@@ -1,0 +1,15 @@
+[Unit]
+Description=Heartbeat to an outside dead man's switch (alerts from outside when the server goes quiet)
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=tradedesk
+WorkingDirectory=/opt/tradedesk
+Environment=TZ=Asia/Kolkata
+Environment=PYTHONUNBUFFERED=1
+# DEADMAN_PING_URL lives here, root-only; with no URL the job does nothing.
+EnvironmentFile=-/etc/tradedesk/env
+ExecStart=/opt/tradedesk/.venv/bin/python /opt/tradedesk/deploy/linux/heartbeat.py
+TimeoutStartSec=1min

@@ -157,6 +157,15 @@ install -m 0644 "$ROOT"/deploy/linux/memory-guard.service "$ROOT"/deploy/linux/m
 systemctl daemon-reload
 systemctl enable --now memory-guard.timer
 
+echo "== outside heartbeat (dead man's switch; does nothing until DEADMAN_PING_URL is set)"
+# Not named tradedesk-*, so the cleanup above never removes it. The URL goes in
+# /etc/tradedesk/env by hand (docs/cloud-deploy.md step 6b), never from a script.
+install -m 0644 "$ROOT"/deploy/linux/heartbeat.service "$ROOT"/deploy/linux/heartbeat.timer /etc/systemd/system/
+systemctl daemon-reload
+systemctl enable --now heartbeat.timer
+grep -q '^DEADMAN_PING_URL=' /etc/tradedesk/env ||
+  echo "   no DEADMAN_PING_URL in /etc/tradedesk/env yet: heartbeat runs but pings nothing"
+
 echo "== done. Next: docs/cloud-deploy.md steps 4-6 (data copy, secrets, ntfy)."
 systemctl list-timers 'tradedesk-*' --no-pager | head -15 || true  # head closes the pipe early: exit 141, not a failure
 if [ "$CONTRACTS_OK" -ne 0 ]; then
