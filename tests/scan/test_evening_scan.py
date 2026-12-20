@@ -602,3 +602,15 @@ def test_a_provisional_setup_passes_research_only_at_a_quarter_of_the_size(world
         if before.qty:  # risk-sized quantity is a quarter (whole shares, so rounded down)
             assert e.risk_amount <= before.risk_amount * 0.25 + 1e-6
     assert checked
+
+
+def test_excluded_codes_get_no_signal(world) -> None:  # type: ignore[no-untyped-def]
+    _, cfg, md, res, settings = world
+    d = sorted({ts.signal.armed_on for ts in res.signals})[-1]
+    s = _settings_for(settings, cfg)
+    codes = {e.signal.scrip_code for e in build_watchlist(md, cfg, s, d).entries}
+    assert codes
+    out = sorted(codes)[0]
+    left = {e.signal.scrip_code for e in
+            build_watchlist(md, cfg, s, d, exclude_codes={out}).entries}  # fmt: skip
+    assert out not in left

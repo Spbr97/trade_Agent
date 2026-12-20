@@ -154,9 +154,11 @@ def _client() -> IndstocksClient:
 
     from tradedesk.broker.indstocks import IndstocksClient, TokenProvider
     from tradedesk.broker.indstocks.rest import BASE_URL
+    from tradedesk.data import moved_scrips
 
     http = httpx.AsyncClient(base_url=BASE_URL, timeout=30.0)
-    return IndstocksClient(TokenProvider(http=http))
+    moved = moved_scrips.read(moved_scrips.path_for(DB_OPTION.default))
+    return IndstocksClient(TokenProvider(http=http), moved=moved)
 
 
 def _log_scheduled_failure(what: str) -> None:
@@ -176,6 +178,13 @@ def _log_scheduled_failure(what: str) -> None:
             fh.write(traceback.format_exc() + "\n")
     except OSError:
         pass
+
+
+def _moved_codes(db: Path, market: str) -> set[str]:
+    """NSE stocks now in trade-for-trade: followed in the store, never given a new call."""
+    from tradedesk.data import moved_scrips
+
+    return set(moved_scrips.read(moved_scrips.path_for(db))) if market == "nse" else set()
 
 
 async def _with_client[R](fn: Callable[[IndstocksClient], Awaitable[R]]) -> R:
@@ -663,7 +672,7 @@ def _live_rebuild_watchlist(settings: Settings, market: str, root: Path, journal
 
         return build_watchlist(
             md, cfg, settings, day, open_positions=held, track_records=records, market=mkt,
-            alerting=alerting_setups(mkt.name, root=root),
+            alerting=alerting_setups(mkt.name, root=root), exclude_codes=_moved_codes(db, market),
         )  # fmt: skip
 
 
@@ -693,6 +702,16 @@ def data_sync_instruments(db: Path = DB_OPTION, market: str = MARKET_OPTION) -> 
         cash = bse_cash_equities(eq) if market == "bse" else nse_cash_equities(eq)
         with _store(db) as store:
             n = store.upsert_instruments([*cash, *idx])
+            if market == "nse" and cash:  # an empty master would mark every stock as gone
+                from tradedesk.data import moved_scrips
+
+                stored = {
+                    code: store.symbol_for(code) or ""
+                    for code in store.instrument_codes(kind="equity", exch="NSE", series="EQ")
+                }
+                moved = moved_scrips.find(stored, eq)
+                moved_scrips.write(moved_scrips.path_for(db), moved)
+                typer.echo(f"{len(moved)} stocks now trade-for-trade, followed by their new id")
         typer.echo(f"{n} instruments stored ({len(idx)} indices) in {db}")
 
     asyncio.run(_with_client(go))
@@ -832,7 +851,8 @@ def data_load(
 
             dead_path = Path(db).with_name("dead_scrips.json")
             if not codes:  # an explicit code list is always honoured
-                skipped = dead_scrips.skip_set(dead_path, date.today())
+                # an old id rejected before its stock was found under a new one is not dead
+                skipped = dead_scrips.skip_set(dead_path, date.today()) - set(c.moved)
                 if skipped:
                     targets = [t for t in targets if t not in skipped]
                     typer.echo(
@@ -2112,7 +2132,7 @@ def scan(
 
     wl = build_watchlist(
         md, cfg, settings, day, open_positions=held, track_records=records, market=mkt,
-        alerting=alerting_setups(mkt.name, root=root),
+        alerting=alerting_setups(mkt.name, root=root), exclude_codes=_moved_codes(db, market),
     )  # fmt: skip
     typer.echo(render_text(wl, include_rejected=include_rejected))
     if charts:

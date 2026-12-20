@@ -45,6 +45,7 @@ from typing import Any
 import pandas as pd
 
 from tradedesk.broker.indstocks.models import IST
+from tradedesk.data import moved_scrips
 
 DB = Path("data/tradedesk.duckdb")
 LEDGER = Path("data/reports/earnings_drift_calls.jsonl")
@@ -423,11 +424,14 @@ def run(
     ledger = read_ledger(ledger_path)
     judged = verdict(ledger)
     open_codes = {c["scrip_code"] for c in positions(ledger).values() if "exit_price" not in c}
+    moved = moved_scrips.read(moved_scrips.path_for(db))  # trade-for-trade: follow, never call
     issued = []
     if judged["status"] == "live" and p.sessions:
         for c in candidates(p):
             cid = f"{c['symbol']}:{c['results_date']}"
             if cid in positions(ledger) or c["scrip_code"] in open_codes:
+                continue
+            if c["scrip_code"] in moved:
                 continue
             issued.append({"event": "call", "call_id": cid, "at": now.isoformat(),
                            "amount_inr": AMOUNT_INR, "hold_sessions": HOLD_SESSIONS, **c})  # fmt: skip  # noqa: E501

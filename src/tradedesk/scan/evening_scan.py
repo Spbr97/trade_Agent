@@ -11,7 +11,7 @@ the backtester's signals for that date, because both call `build_snapshot` + `sc
 from __future__ import annotations
 
 import json
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime
 from decimal import Decimal
@@ -280,6 +280,7 @@ def build_watchlist(
     sector_percentile: Mapping[str, float] | None = None,
     market: Market | None = None,
     alerting: Mapping[str, AlertingSetup] | None = None,
+    exclude_codes: Collection[str] = (),
 ) -> Watchlist:
     """`market` defaults to NSE, same reasoning as scan_config - pass crypto_market(settings)
     to build a crypto watchlist (M13 Phase 4). `cfg` should come from the matching
@@ -288,12 +289,14 @@ def build_watchlist(
     `alerting` (profit_gate.alerting_setups) names setups whose profit verdict lets them
     alert on this market: TRADEABLE at full size, PROVISIONAL at a quarter. Such a setup's
     evidence comes from that verdict instead of the empty paper book, and its research-only
-    flag no longer blocks it; the score floor, regime, filters and risk limits still apply."""
+    flag no longer blocks it; the score floor, regime, filters and risk limits still apply.
+
+    `exclude_codes` get no signal at all (data/moved_scrips.py: trade-for-trade stocks)."""
     market = market or nse_market(settings)
     policy = _eligibility_policy(settings)
     regime = regime_on(md, on, cfg)
     held = {p.scrip_code for p in open_positions}
-    snapshot = build_snapshot(md, on, cfg, regime=regime, exclude=held)
+    snapshot = build_snapshot(md, on, cfg, regime=regime, exclude=held | set(exclude_codes))
     signals = scan_day(
         snapshot, cfg.setups, cfg.setup_params, max_hold_sessions=cfg.risk.max_hold_sessions
     )

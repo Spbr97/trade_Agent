@@ -345,3 +345,18 @@ def test_the_paper_record_reports_the_skip_with_real_money_calls_apart() -> None
                              "closed_mean_net": 0.04}  # fmt: skip
     body = ed.scorecard_message(card)[1]
     assert "Marked skip with real money: 1 open -5.6%; calls to take: 1 closed +4.0%" in body
+
+
+def test_a_trade_for_trade_stock_gets_no_new_call(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from tradedesk.data import moved_scrips
+
+    monkeypatch.setattr(ed, "load", lambda db, now=None: _panels())
+    monkeypatch.setattr(ed, "SCORECARD", tmp_path / "card.json")
+    db = tmp_path / "tradedesk.duckdb"
+    moved_scrips.write(moved_scrips.path_for(db), {"NSE_J": "NSE_99"})
+    assert ed.run(db=db, ledger_path=tmp_path / "a.jsonl")["issued"] == []
+    moved_scrips.write(moved_scrips.path_for(db), {})
+    issued = ed.run(db=db, ledger_path=tmp_path / "b.jsonl")["issued"]
+    assert [c["symbol"] for c in issued] == ["JUMPY"]

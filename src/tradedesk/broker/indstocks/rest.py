@@ -22,7 +22,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import random
-from collections.abc import Awaitable, Callable, Iterable, Sequence
+from collections.abc import Awaitable, Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from time import perf_counter
@@ -138,6 +138,7 @@ class IndstocksClient:
         limiter: RateLimiter | None = None,
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
         max_attempts: int = MAX_ATTEMPTS,
+        moved: Mapping[str, str] | None = None,
     ) -> None:
         self.tokens = tokens
         self.http = http or httpx.AsyncClient(base_url=BASE_URL, timeout=30.0)
@@ -145,6 +146,10 @@ class IndstocksClient:
         self._sleep = sleep
         self._max_attempts = max_attempts
         self.stats = TransportStats()
+        self.moved = dict(moved or {})  # data/moved_scrips.py: stored code -> code served now
+
+    def _api(self, code: str) -> str:
+        return api_code(self.moved.get(code, code))
 
     async def aclose(self) -> None:
         await self.http.aclose()
@@ -283,7 +288,7 @@ class IndstocksClient:
             f"/market/historical/{interval.value}",
             category=Category.DATA,
             params={
-                "scrip-codes": ",".join(api_code(c) for c in scrip_codes),
+                "scrip-codes": ",".join(self._api(c) for c in scrip_codes),
                 "start_time": _to_epoch_ms(start),
                 "end_time": _to_epoch_ms(end),
             },
@@ -291,7 +296,7 @@ class IndstocksClient:
         data = body.get("data") or {}
         out: dict[str, list[Candle]] = {}
         for code in scrip_codes:  # codes with no data are absent from `data`
-            raw = data.get(api_code(code), {}).get("candles") or []
+            raw = data.get(self._api(code), {}).get("candles") or []
             out[code] = [Candle.from_api(code, interval, c) for c in raw]
         return out
 
@@ -365,9 +370,9 @@ class IndstocksClient:
             body = await self._get_json(
                 "/market/quotes/full",
                 category=Category.QUOTE,
-                params={"scrip-codes": ",".join(api_code(c) for c in batch)},
+                params={"scrip-codes": ",".join(self._api(c) for c in batch)},
             )
-            back = {api_code(c): c for c in batch}
+            back = {self._api(c): c for c in batch}
             for key, raw in (body.get("data") or {}).items():
                 code = back.get(key, key)
                 out[code] = FullQuote.from_api(code, raw)
@@ -379,9 +384,9 @@ class IndstocksClient:
             body = await self._get_json(
                 "/market/quotes/ltp",
                 category=Category.QUOTE,
-                params={"scrip-codes": ",".join(api_code(c) for c in batch)},
+                params={"scrip-codes": ",".join(self._api(c) for c in batch)},
             )
-            back = {api_code(c): c for c in batch}
+            back = {self._api(c): c for c in batch}
             for key, raw in (body.get("data") or {}).items():
                 code = back.get(key, key)
                 out[code] = LtpQuote(scrip_code=code, live_price=float(raw["live_price"]))

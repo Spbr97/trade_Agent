@@ -332,3 +332,26 @@ async def test_transport_stats_count_requests_retries_and_errors(
     assert client.stats.requests == 3
     assert client.stats.retries == 1  # a 400 is not retried
     assert client.stats.api_errors == 1
+
+
+@respx.mock
+async def test_a_moved_stock_is_asked_for_by_its_new_id_and_kept_under_the_old(
+    client: IndstocksClient,
+) -> None:
+    client.moved = {"NSE_2859": "NSE_6005"}
+    t = datetime(2026, 12, 14, tzinfo=IST)
+    route = respx.get(f"{HIST}/1day").mock(
+        return_value=httpx.Response(200, json={"success": True, "data": {
+            "NSE_6005": {"candles": [candle(t, 1204.7)]},
+        }})  # fmt: skip
+    )
+    got = await client.candles(Interval.D1, ["NSE_2859"], t, t + timedelta(1))
+    assert dict(route.calls[0].request.url.params)["scrip-codes"] == "NSE_6005"
+    assert list(got) == ["NSE_2859"]
+    assert (got["NSE_2859"][0].scrip_code, got["NSE_2859"][0].close) == ("NSE_2859", 1204.7)
+    respx.get(f"{BASE_URL}/market/quotes/ltp").mock(
+        return_value=httpx.Response(
+            200, json={"success": True, "data": {"NSE_6005": {"live_price": 1125.1}}}
+        )
+    )
+    assert (await client.quotes_ltp(["NSE_2859"]))["NSE_2859"].live_price == 1125.1

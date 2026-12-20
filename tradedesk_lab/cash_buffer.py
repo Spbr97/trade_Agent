@@ -52,7 +52,12 @@ If more than one passes, the one with the most median rupees is proposed. A pass
 an advisory cash planner that tells the owner when to move money; it never places an order.
 Nothing is tuned after the run.
 
-RESULT. Not yet run: the DuckDB store and the bhavcopy files live on the server. Run there:
+RESULT (2026-12-20). No policy passes. Plain book Rs 84,844 over 1,658 calls, 90% of them in
+results season; at LAG 2 and 3.5%: buffer_2 Rs 1,05,741 but ahead in only 7 of 10 years (closest),
+buffer_3 Rs 94,921 (ahead in 94% of runs, bar 95%), buffer_4 Rs 93,664 (7 of 10), buffer_1
+Rs 90,205 and season Rs 88,988 (both behind in the first half). No other buffer is to be tried.
+
+Run on the server, where the DuckDB store and the bhavcopy files live:
 
     python -m tradedesk_lab.cash_buffer
 """
