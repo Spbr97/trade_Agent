@@ -74,7 +74,10 @@ dashboard, tunnel and billing guard keep room), a 4 GB swap file on the boot vol
 and `deploy/linux/memory_guard.py` (every minute) pushes low/critical memory, any out-of-memory
 kill and the all-clear. Nightly backups of data/ are pulled to the
 laptop (`deploy/linux/backup.py`, `deploy/laptop/pull_backups.py`); the laptop also watches
-that the server is alive (`deploy/laptop/server_watch.py`). Dashboard (2026-10-18 layout): Today
+that the server is alive (`deploy/laptop/server_watch.py`), and `deploy/linux/heartbeat.py`
+(every 5 min, from 2026-12-12) pings an outside dead man's switch while `health.json` is fresh,
+so a dead server is reported even with the laptop off; it does nothing until the owner puts
+`DEADMAN_PING_URL` in `/etc/tradedesk/env` (docs/cloud-deploy.md step 6b). Dashboard (2026-10-18 layout): Today
 (NSE/BSE, opens with earnings-drift calls), Crypto, Scoreboard, Markets, Review, Research; the
 research lab is mounted at `/lab` under the same origin/port. From 2026-12-03 ~16:45 the NSE and BSE websites (Akamai) answer this server with 403 (nsearchives.nseindia.com still works); the results calendar, filings watch and the results-short, IPO and convergence trials depend on it, and stored results dates end 2027-01-18, so drift calls would stop in the Jan-Feb season if it persists. `scripts/run_hidden.py` now fails an NSE-site job once, then lets them try once every 6 hours (data/reports/nse_site_access.json; the weekly digest flags it); filings-watch is hourly. Do not route around the block; fetching from the owner's own connection is the owner's call.
 
