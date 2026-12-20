@@ -67,7 +67,8 @@ class DesktopNotifier:
     def send(self, msg: OutboundMessage) -> bool:
         body = msg.body if len(msg.body) <= 400 else msg.body[:397] + "..."
         try:
-            if sys.platform == "win32":
+            # The default toast is PowerShell/WinRT, Windows only; an injected one always runs.
+            if sys.platform == "win32" or self.toast is not _powershell_toast:
                 self.toast(msg.title, body)
             if self.sound:
                 self.beep(msg.urgent)
