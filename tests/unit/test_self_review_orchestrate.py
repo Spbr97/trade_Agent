@@ -293,6 +293,10 @@ def test_load_real_market_data_against_the_real_local_database() -> None:
     """Not mocked - confirms load_real_market_data actually works against the real
     NSE duckdb store (reference code, VIX, sector config, prepare_market), the one piece
     of this module too tied to the real data layer to fake convincingly."""
+    if not Path("data/tradedesk.duckdb").is_file():
+        # data/ is not in git: a fresh checkout has no store, and opening one would create
+        # an empty file that fails with "benchmark not in instruments table".
+        pytest.skip("needs the real NSE store (data/tradedesk.duckdb), on the server or laptop")
     try:
         md, cfg = orch.load_real_market_data("nse", max_codes=20)
     except duckdb.IOException as exc:  # the always-on dashboard holds the store open
