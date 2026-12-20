@@ -49,6 +49,17 @@ easily. A cheap paid VPS works the same way with the same steps.
 6. **Phone alerts.** Install the ntfy app. Then:
    `sudo -u tradedesk -H /opt/tradedesk/.venv/bin/tradedesk alerts setup-ntfy`
    Subscribe to the topic it prints, then run `... tradedesk alerts ntfy-test`.
+6b. **Outside dead man's switch** (for when the server itself dies and the laptop is off;
+   `deploy/laptop/server_watch.py` only watches while the laptop is on). Make a free check
+   on an outside service that alerts when pings stop, for example healthchecks.io: period
+   5 minutes, grace 15 minutes, and add its ntfy integration pointed at the same topic.
+   Then put its ping URL in the root-only env file:
+   `echo 'DEADMAN_PING_URL=https://hc-ping.com/<your-check-uuid>' | sudo tee -a /etc/tradedesk/env`
+   and run `sudo systemctl start heartbeat.service && cat /opt/tradedesk/data/reports/heartbeat.json`
+   (expect `"action": "ping", "ok": true`). `heartbeat.timer` pings every 5 minutes, but
+   only while the hourly health check is still writing `health.json` (within 90 minutes),
+   so the outside alert means "server or health check gone quiet". Test it once:
+   `sudo systemctl stop heartbeat.timer`, wait for the outside alert, then start it again.
 7. **Check it.**
    - `systemctl list-timers 'tradedesk-*'` should list 35 timers.
    - `systemctl status tradedesk-dashboard tradedesk-cloudflare-tunnel` should show both
