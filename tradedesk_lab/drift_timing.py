@@ -31,6 +31,13 @@ RESULT (2026-10-28). Neither passes.
      against +1.19% at the next open (t 0.8; first half negative). The next open averages only
      +0.29% above the close - not worth an intraday entry.
 
+RE-RUN (2026-12-20, filings archive now back to 2021). A prints "passed" (228 pairs, +0.94% a
+call, t 2.31) but THE BAR HAS LOOK-AHEAD and the pass does not count: a pair must also qualify
+at D+1's CLOSE, while the early buy is at D+1's OPEN. The 80 early calls that faded by D+1's
+close lose 2.66% each and are left out of the pairs. All 308 early calls make +1.13% against
++1.66% for the 576 live calls, and on every filing-day qualifier, early minus live (nothing
+where live makes no call) is +0.01%, t 0.02; since 2026-07-16 it is -0.67%. Live timing stays.
+
     python -m tradedesk_lab.drift_timing
 """
 

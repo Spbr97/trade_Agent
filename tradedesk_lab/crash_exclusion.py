@@ -33,7 +33,12 @@ random order (seed 20261212):
   4. the flag marks no more than 15% of the calls, so it cannot quietly become a new strategy.
 If more than one passes, the one with the most rupees is proposed. Rupees are before tax.
 
-RESULT. Not yet run: the DuckDB store and the bhavcopy files live on the server. Run there:
+RESULT (2026-12-20). No flag passes, on 1,658 calls: the flagged calls make money. Surveillance
+marks 61 (+1.53% a call against +1.28% for the rest, fewer rupees without them), broken 32
+(+0.64%; skipping them gives Rs 87,685 against Rs 85,056, but they are not losers), either 89
+(+1.07%). A few crashes are not foretold by these flags.
+
+Run on the server, where the DuckDB store and the bhavcopy files live:
 
     python -m tradedesk_lab.crash_exclusion
 """
