@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import dataclasses
+import json
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
@@ -360,3 +361,57 @@ def test_a_trade_for_trade_stock_gets_no_new_call(
     moved_scrips.write(moved_scrips.path_for(db), {})
     issued = ed.run(db=db, ledger_path=tmp_path / "b.jsonl")["issued"]
     assert [c["symbol"] for c in issued] == ["JUMPY"]
+
+
+def test_a_reaction_the_job_never_judged_is_recorded_as_missed_never_entered(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """JUMPY reacted on the second-to-last session (say a Sunday special session the job
+    skipped); tonight's run records it as missed and issues no call for it."""
+
+    p = _panels(31)
+    close, volume = p.close.copy(), p.volume.copy()
+    close.iloc[-1, -1] = close.iloc[-2, -1]  # yesterday's reaction holds; today is flat
+    close.iloc[-2, -1], volume.iloc[-2, -1], volume.iloc[-1, -1] = 560.0, 4e6, 1e6
+    events = pd.DataFrame({"symbol": ["JUMPY"], "event_date": [p.close.index[-3]]})
+    late = ed.Panels(close.copy(), close, volume, p.symbols, events)
+    monkeypatch.setattr(ed, "load", lambda db, now=None: late)
+    card = tmp_path / "card.json"
+    card.write_text(json.dumps({"as_of": p.close.index[-3].isoformat()}), encoding="utf-8")
+    monkeypatch.setattr(ed, "SCORECARD", card)
+    ledger = tmp_path / "ledger.jsonl"
+    result = ed.run(db=tmp_path / "x.duckdb", ledger_path=ledger)
+    assert result["issued"] == []
+    [m] = result["missed"]
+    assert m["symbol"] == "JUMPY" and m["reason"] == "the job did not run on that session"
+    assert m["reaction_close_on"] == p.close.index[-2].isoformat()
+    assert ed.positions(ed.read_ledger(ledger)) == {}  # recorded, never a call
+    assert ed.run(db=tmp_path / "x.duckdb", ledger_path=ledger)["missed"] == []  # once only
+    title, body = next(m for m in ed.messages(result) if "MISSED" in m[0])
+    assert "JUMPY" in body and "not entered" in body
+
+
+def test_a_call_already_issued_is_not_missed() -> None:
+    p = _panels(31)
+    close = p.close.copy()
+    close.iloc[-2, -1], close.iloc[-1, -1] = 560.0, 560.0
+    volume = p.volume.copy()
+    volume.iloc[-2, -1], volume.iloc[-1, -1] = 4e6, 1e6
+    late = ed.Panels(close.copy(), close, volume, p.symbols,
+                     pd.DataFrame({"symbol": ["JUMPY"], "event_date": [p.close.index[-3]]}))
+    [c] = ed.candidates(late, on=late.sessions[:-1])
+    issued = [{"event": "call", "call_id": f"JUMPY:{c['results_date']}", "at": "t", **c}]
+    now = datetime(2026, 12, 23, 18, tzinfo=IST)
+    assert ed.find_missed(late, issued, now) == []
+    assert len(ed.find_missed(late, [], now)) == 1
+
+
+def test_the_live_record_is_judged_after_charges() -> None:
+    # 0.4% ahead of the market before charges is 0.16% behind it after the 0.56% round trip
+    rows = [{"event": "call", "call_id": f"X{i}:d", "at": "t", "symbol": f"X{i}",
+             "scrip_code": f"C{i}"} for i in range(30)] + [
+        {"event": "exited", "call_id": f"X{i}:d", "at": "t", "exit_on": f"2026-10-{1 + i % 28:02d}",
+         "net_return": 0.0244 + 0.0001 * i, "market_return": 0.026, "excess_return": 0.004 + 0.0001 * i,
+         "net_inr": 244.0} for i in range(30)]  # fmt: skip  # noqa: E501
+    assert ed.verdict(rows)["mean_excess"] < 0
+    assert ed.calls_for_proof() > 1000

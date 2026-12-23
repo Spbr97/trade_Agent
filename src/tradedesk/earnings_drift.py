@@ -24,8 +24,13 @@ Each evening after the NSE close (hooked to tradedesk-after-close): issue calls 
 reaction closed today (buy at the next open), record entries at the real open, close calls at
 the +10% target or the close of their 20th session, and say which exit tomorrow. The ledger
 (data/reports/earnings_drift_calls.jsonl) is append-only. Live results are judged with the
-profit gate's time-uniform range on excess return: if even the most favourable plausible
+profit gate's time-uniform range on excess return AFTER charges (net return minus the market;
+from 2026-12-23, before that it was judged before charges): if even the most favourable plausible
 live average is below zero (80% range, >= 20 closed calls), new calls stop - fail closed.
+Every run also replays the rule on the earlier stored sessions and appends a `missed` event for
+any call it should have made and did not (a session the job did not run on, such as the Sunday
+2026-11-08 special session, or a results date stored only later). A missed call is recorded and
+pushed, never entered: its next open has already passed.
 
 Advisory only: nothing here places, modifies or cancels an order.
 """
@@ -35,7 +40,7 @@ from __future__ import annotations
 import json
 import math
 import time
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from decimal import Decimal
@@ -73,6 +78,10 @@ HISTORY = {  # the live rule (+10% target or the 20th close) at the real 0.564% 
     "net_below_200dma": 0.0043,
     "sd_net": 0.0888,  # spread of one call's result
     "round_trip": 0.00564,
+    # Spread of one call's lead over the market and the extra variance from calls that share
+    # entry weeks (measured 2026-12-20 on the same calls), for how many calls proof needs.
+    "sd_excess": 0.082,
+    "week_overlap": 1.48,
     # By the market's move on the reaction close (exploratory split, 2026-10-24).
     "down_day_calls": 256,
     "net_down_day": 0.0084,
@@ -219,26 +228,36 @@ def annotate(p: Panels, ledger: Sequence[Mapping[str, Any]], now: datetime) -> l
     return out
 
 
-def candidates(p: Panels) -> list[dict[str, Any]]:
-    """Results reactions that closed on the LAST stored session and meet the rule."""
+def calls_for_proof() -> int:
+    """Closed calls for an 80% chance of showing the lead over the market at t 2, with calls
+    sharing entry weeks (it was 92 until 2026-12-23: net return, not the lead, and no overlap)."""
+
+    h = HISTORY
+    return math.ceil(((1.96 + 0.8416) * h["sd_excess"] / h["mean_excess"]) ** 2 * h["week_overlap"])
+
+
+def candidates(p: Panels, on: Collection[date] | None = None) -> list[dict[str, Any]]:
+    """Results reactions that closed on the LAST stored session (or on any session in `on`)
+    and meet the rule, each judged only on data up to its own reaction close."""
 
     sessions = p.sessions
     if len(sessions) < 25:
         return []
-    last = len(sessions) - 1
+    days = set(on) if on is not None else {sessions[-1]}
+    wanted = {i for i, s in enumerate(sessions) if s in days}
     turnover20 = (p.close * p.volume).rolling(20).mean().shift(1)
     vol20 = p.volume.rolling(20).mean().shift(1)
     market = _market(p)
     out = []
-    seen = set()
+    seen: set[tuple[str, int]] = set()
     for sym, event_day in p.events.itertuples(index=False):
         code = p.symbols.get(sym)
-        if code not in p.close.columns or code in seen:
+        if code not in p.close.columns:
             continue
         d = pd.Timestamp(event_day).date()
         i1 = next((i for i, s in enumerate(sessions) if s > d), None)
         i0 = max((i for i, s in enumerate(sessions) if s < d), default=None)
-        if i1 != last or i0 is None or i0 < 20:
+        if i1 not in wanted or i0 is None or i0 < 20 or (code, i1) in seen:
             continue
         c0, c1 = (
             p.close.iat[i0, p.close.columns.get_loc(code)],
@@ -261,7 +280,7 @@ def candidates(p: Panels) -> list[dict[str, Any]]:
             and turnover >= MIN_TURNOVER
             and c0 >= MIN_PRICE
         ):
-            seen.add(code)
+            seen.add((code, i1))
             move = float(market.iloc[i1])
             move_known = math.isfinite(move)
             out.append({
@@ -393,13 +412,22 @@ def advance(p: Panels, ledger: Sequence[Mapping[str, Any]], now: datetime) -> li
     return events
 
 
+def net_excess(c: Mapping[str, Any]) -> float:
+    """A closed call's lead over the market after its charges (`excess_return` is before them)."""
+
+    if "market_return" in c and "net_return" in c:
+        return float(c["net_return"]) - float(c["market_return"])
+    return float(c["excess_return"]) - HISTORY["round_trip"]
+
+
 def verdict(ledger: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
     from tradedesk.profit_gate import STOP_ALPHA, confidence_sequence
 
     closed = sorted(
         (c for c in positions(ledger).values() if "excess_return" in c), key=lambda c: c["exit_on"]
     )
-    excess = [float(c["excess_return"]) for c in closed]
+    # The lead over the market after charges; `excess_return` is stored before them.
+    excess = [net_excess(c) for c in closed]
     lower, upper = confidence_sequence(excess, alpha=STOP_ALPHA)
     stopped = len(excess) >= STOP_MIN_CLOSED and upper < 0
     return {
@@ -435,7 +463,11 @@ def run(
                 continue
             issued.append({"event": "call", "call_id": cid, "at": now.isoformat(),
                            "amount_inr": AMOUNT_INR, "hold_sessions": HOLD_SESSIONS, **c})  # fmt: skip  # noqa: E501
-    _append(issued, ledger_path)
+    missed = (
+        find_missed(p, ledger, now, moved, issued_today=issued)
+        if judged["status"] == "live" else []
+    )  # fmt: skip
+    _append([*issued, *missed], ledger_path)
     ledger = read_ledger(ledger_path)
     held = positions(ledger)
     sessions = p.sessions
@@ -452,12 +484,64 @@ def run(
     return {
         "last_session": sessions[-1].isoformat() if sessions else None,
         "issued": issued,
+        "missed": missed,
         "entered": [m for m in moves if m["event"] == "entered"],
         "exited": [m for m in moves if m["event"] == "exited"],
         "exit_tomorrow": sorted(exit_tomorrow),
         "verdict": judged,
         "scorecard": card,
     }
+
+
+def _last_judged_session() -> date | None:
+    """The last session an earlier run judged (the scorecard it wrote), if any."""
+
+    try:
+        as_of = json.loads(SCORECARD.read_text(encoding="utf-8")).get("as_of")
+        return date.fromisoformat(as_of) if as_of else None
+    except (OSError, ValueError, TypeError):
+        return None
+
+
+def find_missed(
+    p: Panels,
+    ledger: Sequence[Mapping[str, Any]],
+    now: datetime,
+    moved: Collection[str] = (),
+    *,
+    issued_today: Sequence[Mapping[str, Any]] = (),
+) -> list[dict[str, Any]]:
+    """Calls the rule makes on the earlier stored sessions that the ledger never issued."""
+
+    sessions = p.sessions
+    if len(sessions) < 2:
+        return []
+    calls = positions(ledger)
+    known = set(calls) | {str(r["call_id"]) for r in ledger if r.get("event") == "missed"}
+    known |= {str(c["call_id"]) for c in issued_today}
+    held: dict[str, list[tuple[date, date]]] = {}
+    for c in calls.values():  # a stock already held when it reacted again gets no new call
+        start = date.fromisoformat(c["reaction_close_on"])
+        end = date.fromisoformat(c["exit_on"]) if c.get("exit_on") else sessions[-1]
+        held.setdefault(c["scrip_code"], []).append((start, end))
+    judged = _last_judged_session()
+    out = []
+    for c in candidates(p, on=sessions[:-1]):
+        cid = f"{c['symbol']}:{c['results_date']}"
+        day = date.fromisoformat(c["reaction_close_on"])
+        if cid in known or c["scrip_code"] in moved:
+            continue
+        if any(a < day <= b for a, b in held.get(c["scrip_code"], [])):
+            continue
+        reason = (
+            "the job did not run on that session"
+            if judged is not None and day > judged
+            else "it qualifies on data stored after that evening's run"
+        )
+        out.append({"event": "missed", "call_id": cid, "at": now.isoformat(), "reason": reason,
+                    **c})  # fmt: skip
+        known.add(cid)
+    return out
 
 
 def scorecard(
@@ -504,7 +588,7 @@ def scorecard(
             status = "in line with history"
     judged = verdict(ledger)
     lower = (judged.get("range_80") or [None])[0]
-    needed = math.ceil((1.2816 * HISTORY["sd_net"] / HISTORY["mean_net"]) ** 2)
+    needed = calls_for_proof()
     return {
         "as_of": as_of,
         "calls": len(calls),
@@ -522,6 +606,8 @@ def scorecard(
         "status": status,
         "proven": bool(lower is not None and lower > 0),
         "closed_calls_for_proof": needed,
+        "missed": sum(1 for r in ledger if r.get("event") == "missed"),
+        "closed_mean_excess_after_charges": judged["mean_excess"],
         "by_market_day": _by_market_day(open_now, closed),
         "by_nifty_trend": _split(
             open_now, closed, "nifty_vs_200dma",
@@ -689,6 +775,15 @@ def messages(
             f"{100 * HISTORY['hit_target']:.0f}% reach the target."
             + _state_line(result["issued"]) + " Advisory only." + _slots_line(held, slots),
         ))  # fmt: skip
+    if result.get("missed"):
+        out.append((
+            f"EARNINGS DRIFT: {len(result['missed'])} call(s) MISSED",
+            "\n".join(
+                f"{c['symbol']}: results +{100 * c['jump_vs_market']:.1f}% vs market, reaction "
+                f"close {c['reaction_close_on']} - not issued because {c['reason']}"
+                for c in result["missed"]
+            ) + "\nRecorded, not entered: the next open has passed. Advisory only.",
+        ))  # fmt: skip
     if result["exit_tomorrow"]:
         out.append(
             ("EARNINGS DRIFT: exit tomorrow at the close", ", ".join(result["exit_tomorrow"]))
@@ -696,7 +791,8 @@ def messages(
     if result["exited"]:
         body = "\n".join(
             f"{m['call_id'].split(':')[0]}: net {100 * m['net_return']:+.2f}% (Rs {m['net_inr']:+,.0f}), "  # noqa: E501
-            f"vs market {100 * m['excess_return']:+.2f}% ({m.get('exit_reason', 'session 20')})"
+            f"vs market after charges {100 * net_excess(m):+.2f}% "
+            f"({m.get('exit_reason', 'session 20')})"
             for m in result["exited"]
         )
         out.append(("EARNINGS DRIFT: closed today", body))

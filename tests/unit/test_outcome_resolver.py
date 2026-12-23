@@ -19,7 +19,9 @@ from tradedesk.prediction_ledger import (
 from tradedesk.signal_tracker import TrackedSignal, resolve_outcomes
 
 
-def _row(*, version: str = "quick-profit-v1", market: str = "nse") -> TrackedSignal:
+def _row(
+    *, version: str = "quick-profit-v1", market: str = "nse", atr_field: str = "atr"
+) -> TrackedSignal:
     contract = CONTRACTS[version]
     signal = SimpleNamespace(
         id=f"{market}-one",
@@ -55,7 +57,7 @@ def _row(*, version: str = "quick-profit-v1", market: str = "nse") -> TrackedSig
         score_notes=[],
         sector=None,
         sector_percentile=None,
-        source_bar={"atr": 2.0, "close": 99.0, "volume": 1000.0},
+        source_bar={atr_field: 2.0, "close": 99.0, "volume": 1000.0},
         atr_pct=0.02,
         avg_turnover=1_000_000.0,
         results_in_sessions=None,
@@ -209,3 +211,16 @@ def test_tracker_routes_versioned_rows_to_deterministic_resolver() -> None:
     assert row.outcome == "target" and row.gross_r == pytest.approx(2.0)
     assert row.net_r is not None and row.first_event == "target"
     assert row.resolved_at == "2026-01-03"
+
+
+def test_the_atr_the_scan_stores_as_atr14_sets_the_chase_line() -> None:
+    """The scan's feature row names it atr14; read as 0 it graded every open above the
+    trigger as chased (7,046 NSE/BSE calls until 2026-12-23)."""
+
+    row = _row(atr_field="atr14")
+    just_above = resolve_versioned_call(row, _bars([(101.0, 104.0, 100.5, 103.0)]))
+    assert just_above is not None and just_above.outcome == "target"
+    far_above = resolve_versioned_call(row, _bars([(103.0, 104.0, 102.0, 103.0)]))
+    assert far_above is not None and far_above.outcome == "chased"
+    no_atr = resolve_versioned_call(_row(atr_field="other"), _bars([(101.0, 104.0, 100.5, 103.0)]))
+    assert no_atr is not None and no_atr.outcome_state == "invalid_call"
