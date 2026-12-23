@@ -411,7 +411,7 @@ def test_the_live_record_is_judged_after_charges() -> None:
     rows = [{"event": "call", "call_id": f"X{i}:d", "at": "t", "symbol": f"X{i}",
              "scrip_code": f"C{i}"} for i in range(30)] + [
         {"event": "exited", "call_id": f"X{i}:d", "at": "t", "exit_on": f"2026-10-{1 + i % 28:02d}",
-         "net_return": 0.0244 + 0.0001 * i, "market_return": 0.026, "excess_return": 0.004 + 0.0001 * i,
-         "net_inr": 244.0} for i in range(30)]  # fmt: skip  # noqa: E501
+         "net_return": 0.0244 + 0.0001 * i, "market_return": 0.026,
+         "excess_return": 0.004 + 0.0001 * i, "net_inr": 244.0} for i in range(30)]  # fmt: skip
     assert ed.verdict(rows)["mean_excess"] < 0
     assert ed.calls_for_proof() > 1000
