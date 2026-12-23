@@ -533,11 +533,12 @@ def find_missed(
             continue
         if any(a < day <= b for a, b in held.get(c["scrip_code"], [])):
             continue
-        reason = (
-            "the job did not run on that session"
-            if judged is not None and day > judged
-            else "it qualifies on data stored after that evening's run"
-        )
+        if day.weekday() >= 5:
+            reason = "it was a weekend special session, when the job does not run"
+        elif judged is not None and day > judged:
+            reason = "the job did not run on that session"
+        else:
+            reason = "it qualifies on data stored after that evening's run"
         out.append({"event": "missed", "call_id": cid, "at": now.isoformat(), "reason": reason,
                     **c})  # fmt: skip
         known.add(cid)
