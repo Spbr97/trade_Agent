@@ -92,7 +92,11 @@ def regrade(market: str, root: Path = ROOT) -> dict[str, Any]:
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--market", choices=sorted(DBS), required=True)
-    summary = regrade(ap.parse_args().market)
+    ap.add_argument("--root", type=Path, default=ROOT, help="repo whose data/ to read")
+    args = ap.parse_args()
+    if not (args.root / "data" / "reports" / f"{args.market}_signal_tracking.jsonl").exists():
+        raise SystemExit(f"no tracker log under {args.root}")
+    summary = regrade(args.market, args.root)
     print(json.dumps({k: summary[k] for k in ("chased_rows", "all")}, indent=2))
 
 
