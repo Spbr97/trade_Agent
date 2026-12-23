@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from datetime import date
 from types import SimpleNamespace
@@ -112,7 +113,12 @@ def resolve_versioned_call(row: Any, bars: pd.DataFrame) -> DeterministicOutcome
 
     payload = row.prediction_payload
     source_snapshot = payload.get("source_snapshot") or {}
-    atr = float((source_snapshot.get("source_feature_row") or {}).get("atr", 0.0) or 0.0)
+    # The scan stores the 14-day ATR as `atr14`. Until 2026-12-23 this read `atr`, found nothing
+    # and used 0, so every open above the trigger was graded chased (7,046 NSE/BSE calls).
+    feature_row = source_snapshot.get("source_feature_row") or {}
+    atr = float(feature_row.get("atr", feature_row.get("atr14", 0.0)) or 0.0)
+    if not (atr > 0 and math.isfinite(atr)):
+        return _invalid("missing_atr")
     chased_atr = float((payload.get("levels") or {}).get("chased_atr_multiple", 1.0))
     slippage = float(
         (((payload.get("execution") or {}).get("assumptions") or {}).get("slippage_pct"))

@@ -121,7 +121,7 @@ def test_drift_is_read_from_the_real_ledger_events() -> None:
     assert drift["rupees"] == 940.0
     assert drift["nifty_per_lakh"] == pytest.approx(1000.0)
     assert drift["ahead"] is False
-    assert drift["verdict"] == "Too early: 1 of 92 paper calls closed"
+    assert drift["verdict"] == f"Too early: 1 of {mb.DRIFT_CALLS_NEEDED} paper calls closed"
 
 
 def test_drifts_progress_counts_paper_calls_the_slots_could_not_hold() -> None:
@@ -137,7 +137,7 @@ def test_drifts_progress_counts_paper_calls_the_slots_could_not_hold() -> None:
         ]  # fmt: skip
     (drift, *_) = _build(ledger, [])["rows"]
     assert drift["closed"] == 10
-    assert drift["verdict"] == "Too early: 12 of 92 paper calls closed"
+    assert drift["verdict"] == f"Too early: 12 of {mb.DRIFT_CALLS_NEEDED} paper calls closed"
 
 
 def test_total_profit_and_total_loss_are_kept_apart() -> None:

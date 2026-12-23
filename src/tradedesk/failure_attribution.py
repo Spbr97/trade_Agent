@@ -76,7 +76,7 @@ def attribute_failure(record: Mapping[str, Any]) -> list[dict[str, Any]]:
         )
     actual_entry = record.get("actual_entry_price")
     planned_entry = record.get("entry")
-    atr = source_bar.get("atr")
+    atr = source_bar.get("atr", source_bar.get("atr14"))  # the scan stores it as atr14
     if all(isinstance(v, int | float) for v in (actual_entry, planned_entry, atr)) and atr:
         extension = (float(actual_entry) - float(planned_entry)) / float(atr)
         if extension >= 0.5:

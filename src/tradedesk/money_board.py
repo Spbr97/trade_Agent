@@ -52,7 +52,7 @@ OPTION_LEDGER = Path("data/m14_m18/option_income/ledger.jsonl")
 CAPITAL = 100_000.0
 SLOTS = 10
 STRADDLE_MARGIN = 360_000.0
-DRIFT_CALLS_NEEDED = 92  # earnings_drift.scorecard's closed_calls_for_proof at the live rule
+DRIFT_CALLS_NEEDED = ed.calls_for_proof()  # closed calls to show drift's lead over the market
 STRADDLE_SESSIONS_NEEDED = 60
 CONDOR_WEEKS_NEEDED = 12
 STRADDLE_PAUSE_SESSIONS = 20
@@ -265,7 +265,9 @@ def build(
             "overall in every call order but passed its full bar in only 1 order in 5 "
             "(tradedesk_lab/drift_core.py); paper only.",
         )  # fmt: skip
-        row["verdict"] = out[0]["verdict"]
+        row["verdict"] = _verdict(
+            paper_closed, DRIFT_CALLS_NEEDED, row["ahead"], "paper calls closed"
+        )  # its own lead, not Drift's (until 2026-12-23 it copied Drift's verdict)
         out.append(row)
     margin_note = "Per lot. Rs 1 lakh figure assumes Rs 3.6 lakh margin, the unconfirmed ceiling."
     for rule, name in STRADDLES.items():
