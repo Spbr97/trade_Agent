@@ -167,6 +167,17 @@ Drift's idle cash in a liquid fund fails its bar (2026-12-20, tradedesk_lab/cash
 sessions, 3.5%, 200 random orders): none of five policies passes; closest, cash kept for two slots, Rs 1,05,741
 against the plain book's Rs 84,844 but ahead in 7 of 10 years (bar 8). Skipping stocks under surveillance (BE/BZ)
 or down by half fails too (tradedesk_lab/crash_exclusion.py): the flagged calls make money (+1.53% and +0.64%).
+Recording fixes (2026-12-23): `earnings_drift.run` now replays the earlier stored sessions and appends a
+`missed` event (recorded and pushed, never entered) for any call it should have made; the first run found 10
+(six from the Sunday 8 Nov special session, which the weekday job never judged, plus TITAN, VINCOFE, TALBROAUTO,
+STYLEBAAZA, whose results dates arrived after that evening). The live record, its stop and the exit push are
+judged on the lead over the market AFTER charges (`net_excess`; `excess_return` stays stored before them), and
+proof needs ~1,134 closed calls (`calls_for_proof`: the lead's spread 0.082 and entry-week overlap 1.48), not 92;
+the money board's Drift + Nifty row has its own verdict. The grader (`outcome_resolver`) read `atr` from the scan's
+feature row, which stores `atr14`, so every open above the trigger was graded chased: 3,434 NSE and 3,612 BSE
+calls. It reads `atr14` now and fails closed without one. `scripts/regrade_chased.py` re-graded them into
+data/reports/<market>_signal_regraded.jsonl/.json (trackers untouched): -0.44R (NSE) and -0.32R (BSE) a traded
+call; with them the non-legacy record moves from -0.57R to -0.52R (NSE) and -0.47R to -0.42R (BSE). No verdict changes.
 Drift by market state (2026-10-28, tradedesk_lab/drift_market_split.py, live exit, 1,602 calls): reactions on a
 market down day while NIFTY is below its 200-day average lost -1.5% a call (-2.1% vs market, t -2.2, 1 of 8
 years positive, 87 calls) - real money should skip them; with NIFTY above its 200-day, down-day calls were the
