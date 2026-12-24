@@ -169,6 +169,11 @@ against the plain book's Rs 84,844 but ahead in 7 of 10 years (bar 8). Skipping 
 or down by half fails too (tradedesk_lab/crash_exclusion.py): the flagged calls make money (+1.53% and +0.64%).
 Owner, 2026-12-25: no real trade until the agent is confident it is profitable, so zero real orders is expected;
 do not ask for fills, a broker choice or broker-app figures until then.
+Drift reads results dates from two sources from 2026-12-25: the exchange's calendar and the companies' own stored
+results filings (`earnings_drift.filed_results`, `with_filed`; the calendar's date wins). On what was stored at 16:00
+those evenings it finds all four calls missed for late calendar dates (TITAN, VINCOFE, TALBROAUTO, STYLEBAAZA), and no
+other call of the last 90 days appears or disappears. The evening multi-day list now opens "PAPER TEST, do not buy" and
+gives no buy day, stop or target, because every rule in it loses money after charges.
 Recording fixes (2026-12-23): `earnings_drift.run` now replays the earlier stored sessions and appends a
 `missed` event (recorded and pushed, never entered) for any call it should have made; the first run found 10
 (six from the Sunday 8 Nov special session, which the weekday job never judged, plus TITAN, VINCOFE, TALBROAUTO,
