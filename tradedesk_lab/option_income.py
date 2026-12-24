@@ -52,7 +52,7 @@ CONDOR_WING = 200
 
 @dataclass(frozen=True)
 class OptionCosts:
-    stt_sell_pct: float = 0.001  # options: 0.1% of the sell premium (from 2024-10-01)
+    stt_sell_pct: float = 0.0015  # options: 0.15% of the sell premium (from 2026-04-01)
     exchange_pct: float = 0.0003503  # NSE options, both sides
     sebi_pct: float = 0.000001
     stamp_buy_pct: float = 0.00003
@@ -285,7 +285,7 @@ def settle_condor(condor: Mapping[str, Any], spot: float, costs: OptionCosts) ->
         gross += sign * (leg["price"] - intrinsic) * LOT
         fees += costs.trade(leg["price"], LOT, leg["action"])
         if intrinsic > 0:  # exercised at expiry: STT on the intrinsic value of an ITM long
-            fees += intrinsic * LOT * 0.00125 if leg["action"] == "buy" else 0.0
+            fees += intrinsic * LOT * 0.0015 if leg["action"] == "buy" else 0.0
     return {"rule": "condor", "expiry": condor["expiry"], "opened_at": condor["opened_at"],
             "settle_spot": spot, "credit": condor["credit"], "gross_inr": round(gross, 2),
             "costs_inr": round(fees, 2), "net_inr": round(gross - fees, 2)}  # fmt: skip

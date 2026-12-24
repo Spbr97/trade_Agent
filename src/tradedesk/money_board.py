@@ -10,10 +10,10 @@ every slot is full. Open positions count at the latest close, after the round-tr
 would pay. A slot still counts as held on the day it exits, because a new entry buys at the open
 and the exit comes later that session.
 
-Option figures are per lot. A straddle's Rs 1 lakh figure uses Rs 3.6 lakh of margin, the ceiling
-from the broker's single-leg quotes, because the true combined margin is not confirmed yet; broker
-sites suggest Rs 1.5-2.3 lakh, so this may understate it. The condor's margin has no such ceiling,
-so it gets no Rs 1 lakh figure.
+Option figures are per lot. Their Rs 1 lakh figures divide by the margin one lot needs, read from
+NSE Clearing's published risk file (scripts/option_margin.py) because the owner asked on 2026-12-25
+for an online figure until real trading starts. Each book also trades on expiry days, when the
+exchange doubles its charge on sold options, so it uses the highest session checked, rounded up.
 
 A straddle whose last 20 sessions sum to a loss is marked PAUSE: a risk limit, set before any real
 money, that cannot be tested because expired option history is unavailable. The paper trial keeps
@@ -27,8 +27,7 @@ leaves about 60% of the money idle. That pass was a lucky order of same-day call
 orders (2026-11-18) it always ends ahead of the Nifty but passes its full bar in only 19.5%.
 
 The protected straddles (bought options cap each session's loss) are a forward paper trial from
-2026-11-11, read from tradedesk_lab/hedged_straddle.py's ledger. Their margin is not confirmed, so
-like the condor they get no Rs 1 lakh figure yet.
+2026-11-11, read from tradedesk_lab/hedged_straddle.py's ledger.
 
     python scripts/money_board.py
 """
@@ -51,7 +50,10 @@ BOARD = Path("data/reports/money_board.json")
 OPTION_LEDGER = Path("data/m14_m18/option_income/ledger.jsonl")
 CAPITAL = 100_000.0
 SLOTS = 10
-STRADDLE_MARGIN = 360_000.0
+# One lot's margin: the highest of the sessions checked from 19 Oct to 24 Dec 2026, rounded up.
+STRADDLE_MARGIN = 300_000.0  # Rs 2.59-2.99 lakh on expiry days, Rs 2.07-2.45 lakh on others
+HEDGED_MARGIN = 160_000.0  # Rs 1.39-1.56 lakh on expiry days, Rs 79,000-86,000 on others
+CONDOR_MARGIN = 150_000.0  # Rs 1.46 lakh on its expiry day, Rs 79,000 when opened
 DRIFT_CALLS_NEEDED = ed.calls_for_proof()  # closed calls to show drift's lead over the market
 STRADDLE_SESSIONS_NEEDED = 60
 CONDOR_WEEKS_NEEDED = 12
@@ -269,23 +271,28 @@ def build(
             paper_closed, DRIFT_CALLS_NEEDED, row["ahead"], "paper calls closed"
         )  # its own lead, not Drift's (until 2026-12-23 it copied Drift's verdict)
         out.append(row)
-    margin_note = "Per lot. Rs 1 lakh figure assumes Rs 3.6 lakh margin, the unconfirmed ceiling."
+    margin_note = (
+        "Per lot. The Rs 1 lakh figure uses Rs 3 lakh of margin: what one lot needs on an expiry "
+        "day by NSE's risk file (Rs 2.1-2.5 lakh on other days). Your broker may ask for more."
+    )
     for rule, name in STRADDLES.items():
         mine = [r for r in option_rows if r.get("rule") == rule]
         row = option_row(name, mine, STRADDLE_MARGIN, nifty, STRADDLE_SESSIONS_NEEDED, margin_note)
         out.append(_paused(row, mine))
     hedged_note = (
-        "Per lot, loss capped by bought options. Margin not confirmed, so no Rs 1 lakh figure."
+        "Per lot, loss capped by bought options. The Rs 1 lakh figure uses Rs 1.6 lakh of margin: "
+        "what one lot needs on an expiry day by NSE's risk file (about Rs 85,000 on other days)."
     )
     for rule, name in HEDGED.items():
         mine = [r for r in hedged_rows if r.get("rule") == rule]
-        row = option_row(name, mine, None, nifty, STRADDLE_SESSIONS_NEEDED, hedged_note)
+        row = option_row(name, mine, HEDGED_MARGIN, nifty, STRADDLE_SESSIONS_NEEDED, hedged_note)
         out.append(_paused(row, mine))
     condors = [r for r in option_rows if r.get("rule") == "condor"]
     out.append(
         option_row(
-            "Friday condor", condors, None, nifty, CONDOR_WEEKS_NEEDED,
-            "Per lot. Margin not known, so no Rs 1 lakh figure.",
+            "Friday condor", condors, CONDOR_MARGIN, nifty, CONDOR_WEEKS_NEEDED,
+            "Per lot, held into its expiry day. The Rs 1 lakh figure uses Rs 1.5 lakh of margin: "
+            "what that day needs by NSE's risk file (about Rs 80,000 when opened).",
         )  # fmt: skip
     )
     return {"written_at": now.isoformat(), "as_of": as_of.isoformat(), "rows": out}
