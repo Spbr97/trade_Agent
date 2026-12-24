@@ -101,11 +101,40 @@ def test_the_losing_condor_stays_on_the_board_at_its_expiry_day_margin() -> None
     assert condor["ahead"] is False
 
 
-def test_nothing_is_called_ahead_before_enough_trades_close() -> None:
-    rows = [_option("straddle_40", "2026-10-20", 50_000.0)]
-    assert _build([], rows)["rows"][2]["verdict"] == "Too early: 1 of 60 closed"
-    many = [_option("straddle_40", "2026-10-20", 50_000.0)] * mb.STRADDLE_SESSIONS_NEEDED
-    assert _build([], many)["rows"][2]["verdict"] == "60 closed: ahead of the Nifty"
+FLAT = pd.Series([100.0, 100.0], index=[date(2026, 12, 24), date(2027, 3, 24)])
+
+
+def _judged(nets: list[float], day: str = "2027-01-04") -> str:
+    rows = [_option("straddle_40", day, n) for n in nets]
+    board = mb.build([], rows, {}, FLAT, date(2027, 3, 24), NOW)
+    return str(board["rows"][2]["verdict"])
+
+
+def test_sessions_seen_before_the_straddles_bar_never_count() -> None:
+    assert _judged([5_000.0] * 60, day="2026-12-24") == "Too early: 0 of 60 closed"
+    assert _judged([5_000.0]) == "Too early: 1 of 60 closed"
+
+
+def test_the_straddles_bar_is_read_once_on_its_first_sixty_sessions() -> None:
+    good = [1_500.0, 1_200.0, -500.0] * 20
+    assert _judged(good) == "Bar PASSED: a proposal, not an order"
+    # A later crash cannot change the reading, but the pause warning still shows in front of it.
+    assert _judged([*good, -90_000.0]) == (
+        "PAUSE: last 20 sessions lost money. Bar PASSED: a proposal, not an order"
+    )
+
+
+def test_a_failed_bar_names_every_part_that_failed() -> None:
+    assert _judged([1_000.0] * 40 + [-3_000.0] * 20) == (
+        "PAUSE: last 20 sessions lost money. Bar failed: profit under 1.5 times loss, "
+        "t under 2.0, last 20 sessions not in profit, behind the Nifty"
+    )
+
+
+def test_the_other_stop_is_reported_but_not_judged() -> None:
+    rows = [_option("straddle_30", "2027-01-04", 5_000.0)] * 60
+    board = mb.build([], rows, {}, FLAT, date(2027, 3, 24), NOW)
+    assert board["rows"][1]["verdict"] == "Reported only: the 40% stop is the judged rule"
 
 
 def test_drift_is_read_from_the_real_ledger_events() -> None:

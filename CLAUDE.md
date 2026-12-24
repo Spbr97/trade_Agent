@@ -190,7 +190,10 @@ record's down-day split are unchanged. The Rs 10,000 delivery round trip is 0.56
 Option income (9:20 straddle, Friday iron condor) cannot be backtested - INDstocks' expired-contract
 candles return nothing yet - so `tradedesk_lab/option_income.py` paper-trades both FORWARD on real
 Nifty quotes (scripts/option_income_watch.py, weekdays 09:17-15:20, saves every minute's chain);
-judge after 60 straddle sessions / 12 condor weeks. Paper only, one lot; F&O brokerage provisional. STT on sold options is 0.15% from 2026-04-01 (NSE circular
+the straddle's bar (written 2026-12-25, read once by the money board) judges only the 40% stop on the first 60
+sessions from 2026-12-28, to about 2027-03-24: profit 1.5 times loss, t >= 2.0, last 20 sessions positive, ahead of
+the Nifty on Rs 3 lakh. The 45 sessions before it had been seen and never count (Rs +38,976, 32 won, t 2.5, falling
+from Rs 1,330 a session in October to Rs 478 in December). The condor has no bar. Paper only, one lot; F&O brokerage provisional. STT on sold options is 0.15% from 2026-04-01 (NSE circular
 FATAX73524); rows up to 2026-12-24 were charged 0.1%, about Rs 9.5 a straddle session too little, and are not
 rewritten. From 2026-10-31 the summary also reports each straddle rule's risk (worst open loss of a day, the both-legs-stopped day in average winning days, stop fill overshoot; older trades replayed from the saved minute chains), because a high win rate hides it.
 
