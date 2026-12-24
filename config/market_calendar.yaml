@@ -26,9 +26,17 @@ equity_holidays:
   - 2026-11-10  # Diwali - Balipratipada
   - 2026-11-24  # Prakash Gurpurb Sri Guru Nanak Dev
   - 2026-12-25  # Christmas
-  # 2027: NSE had not published its circular on 2026-12-11. Republic Day is the one closure
-  # that is certain and the first one due, so it is here now; add the rest from the circular.
-  - 2027-01-26  # Republic Day (Tuesday)
+  # 2027: NSE circular NSE/CMTR/78111 of 2026-12-22, read from nsearchives on 2026-12-25.
+  - 2027-01-26  # Republic Day
+  - 2027-03-10  # Id-Ul-Fitr
+  - 2027-03-22  # Holi
+  - 2027-03-26  # Good Friday
+  - 2027-04-14  # Dr. Baba Saheb Ambedkar Jayanti
+  - 2027-04-15  # Shri Ram Navami
+  - 2027-04-19  # Shri Mahavir Jayanti
+  - 2027-05-17  # Bakri Id
+  - 2027-06-16  # Muharram
+  - 2027-10-29  # Diwali Laxmi Pujan (a Friday, with a short Muhurat session: time not yet set)
 
 # run_hidden log names (deploy/schedule.json command[0]) of the weekday-only equity jobs.
 equity_jobs:

@@ -3,7 +3,8 @@
 # brokerage_per_order is PROVISIONAL - confirm it against a real INDmoney F&O contract note,
 # then update this file (and the paper results are recomputed from the stored chains).
 option_costs:
-  stt_sell_pct: 0.001          # STT on options: 0.1% of the sell premium (from 2024-10-01)
+  stt_sell_pct: 0.0015         # STT on options: 0.15% of the sell premium from 2026-04-01 (NSE
+                               # circular FATAX73524); paper rows to 2026-12-24 were charged 0.1%
   exchange_pct: 0.0003503      # NSE exchange transaction charge on option premium, both sides
   sebi_pct: 0.000001           # Rs 10 per crore, both sides
   stamp_buy_pct: 0.00003       # stamp duty 0.003% on the buy side

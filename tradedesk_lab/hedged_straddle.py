@@ -40,6 +40,9 @@ only; the replayed ones stay a separate line). Each of the three alone, at 60 se
   3. its last 20 sessions sum to a profit (the money board's pause rule);
   4. ahead of holding the Nifty over the same days on the capital one lot really needs, once the
      owner has read that margin from the broker (the API's calculator prices one order, not four).
+     Owner, 2026-12-25: take the margin from online instead. NSE Clearing's risk file gives Rs 1.39
+     to 1.56 lakh on expiry days and Rs 79,000 to 86,000 on others (scripts/option_margin.py), so
+     the money board judges this part on Rs 1.6 lakh. The other three parts are unchanged.
 A pass is a proposal to the owner, never an order. No width, stop or bar is changed after a run.
 
 RESULT OF THE REPLAY (2026-11-11; 14 finished sessions, 2026-10-19 to 2026-11-09, one lot, after
@@ -357,7 +360,7 @@ def new_rows(
 
 
 def judge_forward(rows: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
-    """Bars 1-3 of the forward bar for each book (bar 4 waits for the owner's margin figure)."""
+    """Bars 1-3 of the forward bar for each book; the money board's Nifty column is bar 4."""
 
     out = {}
     for name in VARIANTS:

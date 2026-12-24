@@ -85,20 +85,20 @@ def _build(ledger: list[dict[str, Any]], options: list[dict[str, Any]]) -> dict[
 
 
 def test_a_straddle_is_scaled_to_a_lakh_through_its_margin() -> None:
-    rows = [_option("straddle_30", "2026-10-20", 7200.0), _option("straddle_30", "2026-10-23", -3600.0)]  # noqa: E501
+    rows = [_option("straddle_30", "2026-10-20", 6600.0), _option("straddle_30", "2026-10-23", -3600.0)]  # noqa: E501
     (_, straddle, *_) = _build([], rows)["rows"]
-    assert straddle["rupees"] == 3600.0
-    assert straddle["per_lakh"] == pytest.approx(1000.0)
+    assert straddle["rupees"] == 3000.0
+    assert straddle["per_lakh"] == pytest.approx(1000.0)  # Rs 3 lakh of margin for one lot
     assert straddle["nifty_per_lakh"] == pytest.approx(1000.0)
     assert straddle["worst_inr"] == -3600.0
     assert (straddle["closed"], straddle["won"]) == (2, 1)
 
 
-def test_the_losing_condor_stays_on_the_board_without_a_lakh_figure() -> None:
+def test_the_losing_condor_stays_on_the_board_at_its_expiry_day_margin() -> None:
     (*_, condor) = _build([], [_option("condor", "2026-10-22", -9852.84)])["rows"]
     assert condor["rupees"] == -9852.84
-    assert condor["per_lakh"] is None
-    assert condor["ahead"] is None
+    assert condor["per_lakh"] == pytest.approx(-9852.84 / 1.5)
+    assert condor["ahead"] is False
 
 
 def test_nothing_is_called_ahead_before_enough_trades_close() -> None:

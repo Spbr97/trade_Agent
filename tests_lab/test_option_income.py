@@ -51,7 +51,7 @@ def test_straddle_sells_at_the_bid_and_stops_each_leg_on_the_ask() -> None:
 def test_costs_follow_the_statutory_rates() -> None:
     sell = COSTS.trade(100.0, 65, "sell")  # premium value Rs 6,500
     exchange, sebi = 6500 * 0.0003503, 6500 * 0.000001
-    expected = 20 + exchange + sebi + 0.18 * (20 + exchange + sebi) + 6500 * 0.001
+    expected = 20 + exchange + sebi + 0.18 * (20 + exchange + sebi) + 6500 * 0.0015
     assert sell == pytest.approx(round(expected, 2))
     assert COSTS.trade(100.0, 65, "buy") < sell  # stamp 0.003% instead of STT 0.1%
 
