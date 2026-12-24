@@ -30,7 +30,9 @@ live average is below zero (80% range, >= 20 closed calls), new calls stop - fai
 Every run also replays the rule on the earlier stored sessions and appends a `missed` event for
 any call it should have made and did not (a session the job did not run on, such as the Sunday
 2026-11-08 special session, or a results date stored only later). A missed call is recorded and
-pushed, never entered: its next open has already passed.
+pushed, never entered: its next open has already passed. Once it would have closed, what it
+would have made is recorded apart (`missed_result`, from 2026-12-25), because a record that
+leaves out the calls the agent missed is not the rule's record: the first ten lost money.
 
 Advisory only: nothing here places, modifies or cancels an order.
 """
@@ -517,6 +519,7 @@ def run(
         if judged["status"] == "live" else []
     )  # fmt: skip
     _append([*issued, *missed], ledger_path)
+    _append(follow_missed(p, read_ledger(ledger_path), now), ledger_path)
     ledger = read_ledger(ledger_path)
     held = positions(ledger)
     sessions = p.sessions
@@ -594,6 +597,48 @@ def find_missed(
     return out
 
 
+def follow_missed(
+    p: Panels, ledger: Sequence[Mapping[str, Any]], now: datetime
+) -> list[dict[str, Any]]:
+    """What each missed call would have made under the same rule, once it has closed. Kept
+    apart: `positions` never sees these, so they cannot change the live record or its stop."""
+
+    done = {r["call_id"] for r in ledger if r["event"] == "missed_result"}
+    calls = [
+        {**r, "event": "call"}
+        for r in ledger
+        if r["event"] == "missed" and r["call_id"] not in done
+        and p.sessions and date.fromisoformat(r["reaction_close_on"]) >= p.sessions[0]
+    ]  # fmt: skip
+    fields = (
+        "entry_on", "entry_price", "qty", "exit_on", "exit_reason", "exit_price",
+        "net_return", "market_return", "excess_return", "net_inr",
+    )  # fmt: skip
+    return [
+        {"event": "missed_result", "call_id": cid, "at": now.isoformat(),
+         **{k: c[k] for k in fields}}
+        for cid, c in positions([*calls, *advance(p, calls, now)]).items()
+        if "exit_price" in c
+    ]  # fmt: skip
+
+
+def _with_missed(
+    closed: Sequence[Mapping[str, Any]], ledger: Sequence[Mapping[str, Any]]
+) -> dict[str, Any] | None:
+    """The closed record with the calls the agent missed put back."""
+
+    missed = [r for r in ledger if r.get("event") == "missed_result"]
+    if not missed:
+        return None
+    both = [*closed, *missed]
+    return {
+        "missed": len(missed), "closed": len(both),
+        "mean_net": sum(float(c["net_return"]) for c in both) / len(both),
+        "mean_excess_after_charges": sum(net_excess(c) for c in both) / len(both),
+        "net_inr": sum(float(c.get("net_inr") or 0) for c in both),
+    }  # fmt: skip
+
+
 def scorecard(
     ledger: Sequence[Mapping[str, Any]], latest_close: Mapping[str, float], *, as_of: str | None
 ) -> dict[str, Any]:
@@ -657,6 +702,7 @@ def scorecard(
         "proven": bool(lower is not None and lower > 0),
         "closed_calls_for_proof": needed,
         "missed": sum(1 for r in ledger if r.get("event") == "missed"),
+        "with_missed": _with_missed(closed, ledger),
         "closed_mean_excess_after_charges": judged["mean_excess"],
         "by_market_day": _by_market_day(open_now, closed),
         "by_nifty_trend": _split(
@@ -731,6 +777,13 @@ def scorecard_message(card: Mapping[str, Any]) -> tuple[str, str] | None:
         lines.append(
             f"Normal for {card['closed']} closed calls: {100 * low:+.1f}% to {100 * high:+.1f}% "
             f"on average - {card['status']}"
+        )
+    both = card.get("with_missed")
+    if both:
+        lines.append(
+            f"With the {both['missed']} the agent missed: {both['closed']} closed, average "
+            f"{100 * both['mean_net']:+.1f}% after costs, "
+            f"{100 * both['mean_excess_after_charges']:+.1f}% against the market"
         )
     split = card.get("by_market_day") or {}
     if any(v.get("open") or v.get("closed") for v in split.values()):

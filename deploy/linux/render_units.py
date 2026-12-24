@@ -91,6 +91,8 @@ DIGEST_HOOKS: dict[str, list[tuple[str, str]]] = {
     "tradedesk-potential-movers-nse": [("movers", "nse")],
     "tradedesk-potential-movers-bse": [("movers", "bse")],
     "tradedesk-potential-movers-crypto": [("movers", "crypto")],
+    # Results season only: says so when the stored results dates are too old or empty.
+    "tradedesk-results-calendar": [("dates", "")],
     # The paper BTC/ETH monthly plan: recorded and pushed on the first fresh run of a month.
     "tradedesk-crypto-research-tracker": [("monthly", "crypto")],
 }

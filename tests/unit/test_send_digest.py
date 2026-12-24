@@ -93,3 +93,16 @@ def test_only_what_needs_acting_on_pushes_on_its_own(monkeypatch) -> None:
     sd.main(["multiday", "--result", "exit-code"])  # the summary still goes out
     assert sent[0].startswith("close:j:") and sent[1].startswith("morning:crypto:")
     assert sorted(k.split(":")[1] for k in sent[2:]) == ["bse", "crypto", "nse"]
+
+
+def test_out_of_date_results_dates_push_even_when_their_job_failed(monkeypatch) -> None:
+    from tradedesk.data import results_calendar
+
+    sent: list[tuple[str, str]] = []
+    monkeypatch.setattr(sd, "_send", lambda key, title, body, **k: sent.append((key, body)))
+    monkeypatch.setattr(results_calendar, "season_alarm", lambda *a: "last answered on Fri")
+    assert sd.main(["dates", "--job", "j", "--result", "exit-code", "--exit", "1"]) == 0
+    assert len(sent) == 1 and sent[0][0].startswith("dates:") and "Fri" in sent[0][1]
+    monkeypatch.setattr(results_calendar, "season_alarm", lambda *a: None)
+    sd.main(["dates"])
+    assert len(sent) == 1  # nothing wrong, nothing sent

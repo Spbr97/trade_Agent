@@ -342,3 +342,15 @@ def test_verdict_date_counts_weekdays() -> None:
     assert digests._about(date(2026, 11, 20), 1, "sessions") == date(2026, 11, 23)
     assert digests._about(date(2026, 11, 20), 0, "sessions") == date(2026, 11, 20)
     assert digests._about(date(2026, 11, 20), 2, "weeks") == date(2026, 12, 4)
+
+
+def test_a_trial_is_a_proposal_only_after_it_repeats() -> None:
+    state = digests._trial_state
+    assert state({"status": "collecting"}) == "collecting"
+    assert state({"status": "failing", "closed": 31, "repeat": {}}) == "not passing"
+    repeat = {"status": "repeating", "passed_on": "2027-02-12", "fresh": 4, "needed": 20}
+    once = state({"status": "passed", "repeat": repeat})
+    assert once == "passed once on 2027-02-12, now repeating on fresh trades: 4 of 20 days"
+    assert state({"status": "passed", "closed": 31, "repeat": repeat}).endswith("4 of 20 weeks")
+    assert "finished" in state({"status": "passed", "repeat": {"status": "did not repeat"}})
+    assert "a proposal for you, not an order" in state({"repeat": {"status": "confirmed"}})

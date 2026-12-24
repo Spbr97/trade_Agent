@@ -31,6 +31,7 @@ from tradedesk_lab import convergence_forward as cf
 from tradedesk_lab import event_studies as es
 from tradedesk_lab import ipo_listing as il
 from tradedesk_lab import new_listings as nl
+from tradedesk_lab import trial_repeat
 from tradedesk_lab.artifacts import OUTPUT
 
 FROM = date(2026, 11, 9)
@@ -122,6 +123,7 @@ def run(*, now: datetime | None = None) -> dict[str, Any]:
     verdict = {
         "generated_at": now.isoformat(), "from": str(FROM), "new_rows": len(new), **cf.judge(calls),
         "by_amount": cf.by_amount(calls, _cost_model()),
+        "repeat": trial_repeat.held_calls(list(calls.values()), cf.closed_pass, now.date()),
         "open_calls": [k for k, c in calls.items() if "exit_on" not in c],
     }  # fmt: skip
     VERDICT.write_text(json.dumps(verdict, indent=2, default=str), encoding="utf-8")

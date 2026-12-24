@@ -536,8 +536,8 @@ def weekly(
 LAB_TRIALS = (
     ("Results-day fade", "results_reaction/fade_forward.json", "trades",
      "bar 150+ trades, 20+ days, t >= 2.5"),
-    ("Results short", "results_short/forward.json", "trades",
-     "bar 150+ trades, 20+ days, t >= 2.5"),
+    ("Results short (paper prices: at real ones under half the gain is left)",
+     "results_short/forward.json", "trades", "bar 150+ trades, 20+ days, t >= 2.5"),
     ("Convergence", "convergence/forward.json", "calls", "bar 30+ closed calls, t >= 2.0"),
     ("IPO listing", "ipo_listing/forward.json", "calls", "bar 30+ closed calls, t >= 2.0"),
 )  # fmt: skip
@@ -553,6 +553,25 @@ def _about(today: date, remaining: int, unit: str) -> date:
         day += timedelta(days=1)
         remaining -= day.weekday() < 5
     return day
+
+
+def _trial_state(report: Mapping[str, Any]) -> str:
+    """A trial's own bar is read every night, so one pass has to repeat on fresh trades
+    (tradedesk_lab/trial_repeat.py) before it is worth telling the owner to look."""
+
+    repeat = report.get("repeat") or {}
+    state = repeat.get("status")
+    if state == "confirmed":
+        return "PASSED TWICE: a proposal for you, not an order"
+    if state == "did not repeat":
+        return "passed once, then failed on fresh trades: finished"
+    if state == "repeating":
+        unit = "weeks" if "closed" in report else "days"
+        return (
+            f"passed once on {repeat.get('passed_on')}, now repeating on fresh trades: "
+            f"{repeat.get('fresh')} of {repeat.get('needed')} {unit}"
+        )
+    return "not passing" if report.get("status") in {"failed", "failing"} else "collecting"
 
 
 def trial_progress_lines(today: date, *, root: Path = Path(".")) -> list[str]:
@@ -581,7 +600,7 @@ def trial_progress_lines(today: date, *, root: Path = Path(".")) -> list[str]:
             )
         else:
             done = f"{report.get('closed', 0)} closed, {report.get('open', 0)} open"
-        lines.append(f"  {label}: {done} ({bar})")
+        lines.append(f"  {label}: {done} ({bar}) - {_trial_state(report)}")
     return lines if len(lines) > 1 else []
 
 

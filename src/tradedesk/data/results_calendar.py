@@ -10,7 +10,10 @@ from __future__ import annotations
 
 import csv
 import io
-from datetime import date
+from collections.abc import Collection, Mapping
+from datetime import date, datetime, timedelta
+from pathlib import Path
+from typing import Any
 
 from tradedesk.data.corporate_actions import _find_col, parse_nse_date
 from tradedesk.data.models import ResultsEvent
@@ -51,6 +54,59 @@ def sessions_until(event: date | None, today: date, calendar: list[date]) -> int
     if event is None:
         return None
     return sum(1 for d in calendar if today < d <= event)
+
+
+LAST_READ = Path("reports") / "results_calendar.json"  # beside the store: data/reports/
+STALE_AFTER = timedelta(hours=23)  # the calendar is read at 07:30 and 16:50 on weekdays
+
+
+def in_results_season(day: date) -> bool:
+    """From 11 days after a quarter ends to its filing deadline: 45 days, 60 after March."""
+
+    quarter = (day.month - 1) // 3  # quarters finished this year
+    ended = date(day.year, 3 * quarter + 1, 1) - timedelta(days=1)
+    return 11 <= (day - ended).days <= (61 if ended.month == 3 else 46)
+
+
+def last_read(events: list[ResultsEvent], now: datetime) -> dict[str, Any]:
+    """What `refresh-results` leaves behind after a good read: when, and companies by day."""
+
+    by_day: dict[str, set[str]] = {}
+    for e in events:
+        if e.event_date >= now.date():
+            by_day.setdefault(e.event_date.isoformat(), set()).add(e.symbol)
+    return {"read_at": now.isoformat(), "companies": {d: len(s) for d, s in by_day.items()}}
+
+
+def season_alarm(
+    read: Mapping[str, Any], now: datetime, holidays: Collection[date]
+) -> str | None:
+    """In results season: what is wrong with the stored results dates, or None. Results calls
+    are found from these dates, so a silent gap there costs calls in the weeks that matter."""
+
+    today = now.date()
+    if not in_results_season(today):
+        return None
+    cost = "Until it does, results calls (earnings drift) can be missed. It is retried by itself."
+    if not read.get("read_at"):
+        return f"There is no good read of the exchange's results calendar on record. {cost}"
+    at = datetime.fromisoformat(str(read["read_at"]))
+    if now - at > STALE_AFTER:
+        return f"The exchange's results calendar last answered on {at:%a %d %b at %H:%M}. {cost}"
+    days: list[date] = []
+    day = today
+    while len(days) < 3:
+        day += timedelta(days=1)
+        if day.weekday() < 5 and day not in holidays:
+            days.append(day)
+    counts = read.get("companies") or {}
+    if any(counts.get(d.isoformat()) for d in days):
+        return None
+    listed = ", ".join(f"{d:%a %d %b}" for d in days)
+    return (
+        f"The exchange's results calendar answered, but lists no results for {listed}. That is "
+        "not normal in results season, so results calls (earnings drift) can be missed."
+    )
 
 
 NSE_BOARD_MEETINGS_URL = "https://www.nseindia.com/api/corporate-board-meetings"

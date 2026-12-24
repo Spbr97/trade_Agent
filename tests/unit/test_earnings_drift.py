@@ -456,3 +456,42 @@ def test_a_results_date_the_calendar_lacks_still_makes_the_call() -> None:
     assert ed.candidates(without) == []
     found = ed.candidates(dataclasses.replace(p, events=ed.with_filed(without.events, filed)))
     assert [c["symbol"] for c in found] == ["JUMPY"]
+
+
+def test_a_missed_call_is_followed_apart_from_the_live_record(tmp_path: Path) -> None:
+    p = _panels()
+    call = ed.candidates(p)[0]
+    missed = {"event": "missed", "call_id": "JUMPY:x", "at": "t", **call}
+    days, d = [], p.sessions[-1]
+    while len(days) < 20:
+        d += timedelta(days=1)
+        if d.weekday() < 5:
+            days.append(d)
+    more = pd.DataFrame(500.0, index=days, columns=p.close.columns)
+    more["NSE_J"] = 560.0
+    more.iloc[-1, -1] = 504.0  # sold at the 20th close, 10% under its entry
+    close = pd.concat([p.close, more])
+    volume = pd.concat([p.volume, pd.DataFrame(1e6, index=days, columns=p.volume.columns)])
+    longer = ed.Panels(close.copy(), close, volume, p.symbols, p.events)
+    now = datetime.now(IST)
+    short = close.iloc[:-1]
+    waiting = ed.Panels(short.copy(), short, volume.iloc[:-1], p.symbols, p.events)
+    assert ed.follow_missed(waiting, [missed], now) == []  # not closed yet
+    [result] = ed.follow_missed(longer, [missed], now)
+    assert result["event"] == "missed_result"
+    assert result["net_return"] == pytest.approx(-0.105, abs=0.002)  # -10% and the charges
+    ledger = [missed, result]
+    assert ed.follow_missed(longer, ledger, now) == []  # once
+    assert ed.positions(ledger) == {} and ed.verdict(ledger)["closed"] == 0  # never the live record
+    won = [{"event": "call", "call_id": "W:x", "at": "t", "symbol": "W", "scrip_code": "NSE_1"},
+           {"event": "exited", "call_id": "W:x", "at": "t", "exit_on": "2026-10-01",
+            "exit_price": 110.0, "net_return": 0.0944, "market_return": 0.01,
+            "excess_return": 0.09, "net_inr": 944.0}]  # fmt: skip
+    card = ed.scorecard([*won, *ledger], {}, as_of=None)
+    assert card["closed"] == 1 and card["closed_mean_net"] == pytest.approx(0.0944)
+    both = card["with_missed"]
+    assert both["missed"] == 1 and both["closed"] == 2
+    assert both["mean_net"] == pytest.approx((0.0944 + result["net_return"]) / 2)
+    _, body = ed.scorecard_message(card) or ("", "")
+    assert "With the 1 the agent missed: 2 closed" in body
+    assert ed.scorecard(won, {}, as_of=None)["with_missed"] is None
