@@ -59,6 +59,7 @@ from typing import Any
 import pandas as pd
 
 from tradedesk.broker.indstocks.models import IST
+from tradedesk_lab import trial_repeat
 from tradedesk_lab.artifacts import OUTPUT, ROOT
 
 M15_DB = ROOT / "data" / "m14_m18" / "intraday_history" / "nse.duckdb"
@@ -262,6 +263,10 @@ def fade_verdict(rows: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
     return out
 
 
+def fade_passed(rows: Sequence[Mapping[str, Any]]) -> bool:
+    return fade_verdict(rows)["status"] == "passed"
+
+
 def run_fade_forward(*, now: datetime | None = None) -> dict[str, Any]:
     """Nightly: paper-record every fade signal from FADE_FROM to the last stored session
     (each once), then judge the forward record. Research only."""
@@ -295,8 +300,10 @@ def run_fade_forward(*, now: datetime | None = None) -> dict[str, Any]:
             for row in new:
                 fh.write(json.dumps(row) + "\n")
     rows = [{**r, "day": date.fromisoformat(str(r["day"]))} for r in [*ledger, *new]]
-    verdict = {"generated_at": now.isoformat(), "from": str(FADE_FROM), "new": len(new),
-               **fade_verdict(rows)}  # fmt: skip
+    verdict = {
+        "generated_at": now.isoformat(), "from": str(FADE_FROM), "new": len(new),
+        **fade_verdict(rows), "repeat": trial_repeat.day_trades(rows, fade_passed, now.date()),
+    }  # fmt: skip
     (OUT_DIR / "fade_forward.json").write_text(json.dumps(verdict, indent=2, default=str))
     print(json.dumps(verdict, default=str))
     return verdict

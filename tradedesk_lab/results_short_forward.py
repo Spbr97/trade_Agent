@@ -28,6 +28,12 @@ margin as a share of the position when it was recorded, and the verdict reports 
 50% apart, because that is what the owner could actually trade. A failed lookup leaves it empty
 and fails nothing.
 
+ADDED 2026-12-25, and it does not touch the bar either. results_short_execution.py priced this
+rule's trades of the past year at prices one can really get: the average price of the first 15
+minutes and a cover brokers allow. The paper gain of 0.63% a trade falls to between -0.05% and
++0.28%, depending on what a stock locked at its limit costs, and to about zero from 09:30. So a
+pass here is not a proposal for real money, and no live bids and asks are recorded for it.
+
     python scripts/results_short_forward.py
 """
 
@@ -48,6 +54,7 @@ from tradedesk_lab import event_studies as es
 from tradedesk_lab import new_listings as nl
 from tradedesk_lab import results_reaction as fade
 from tradedesk_lab import results_reading as rr
+from tradedesk_lab import trial_repeat
 from tradedesk_lab.artifacts import OUTPUT
 
 FROM = date(2026, 11, 9)
@@ -218,6 +225,7 @@ def run(*, now: datetime | None = None, fetch: bool = True) -> dict[str, Any]:
     verdict = {
         "generated_at": now.isoformat(), "from": str(FROM), "new": len(new),
         **judge([*ledger, *new], measure.cm),
+        "repeat": trial_repeat.day_trades([*ledger, *new], fade.fade_passed, now.date()),
     }  # fmt: skip
     VERDICT.write_text(json.dumps(verdict, indent=2, default=str), encoding="utf-8")
     print(json.dumps(verdict, default=str))

@@ -42,6 +42,7 @@ from tradedesk_lab import institutional_stakes as st
 from tradedesk_lab import new_listings as nl
 from tradedesk_lab import results_reading as rr
 from tradedesk_lab import results_short_forward as short
+from tradedesk_lab import trial_repeat
 from tradedesk_lab.artifacts import OUTPUT
 
 FROM = date(2026, 11, 9)
@@ -136,6 +137,10 @@ def judge(calls: Mapping[str, Mapping[str, Any]]) -> dict[str, Any]:
     return out
 
 
+def closed_pass(rows: Iterable[Mapping[str, Any]]) -> bool:
+    return bool(judge({r["key"]: r for r in rows})["status"] == "passed")
+
+
 def by_amount(calls: Mapping[str, Mapping[str, Any]], cm: Any) -> dict[str, dict[str, float]]:
     """Closed calls' rupees at each amount, on that amount's own charges."""
 
@@ -196,6 +201,7 @@ def run(*, now: datetime | None = None) -> dict[str, Any]:
     verdict = {
         "generated_at": now.isoformat(), "from": str(FROM), "new_rows": len(new),
         **judge(calls), "by_amount": by_amount(calls, measure.cm),
+        "repeat": trial_repeat.held_calls(list(calls.values()), closed_pass, today),
         "open_calls": [c["key"] for c in calls.values() if "exit_on" not in c],
     }  # fmt: skip
     VERDICT.write_text(json.dumps(verdict, indent=2, default=str), encoding="utf-8")
