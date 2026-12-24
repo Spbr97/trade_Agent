@@ -43,12 +43,14 @@ import time
 from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
+from datetime import time as clock
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
 import pandas as pd
 
+from tradedesk import filings
 from tradedesk.broker.indstocks.models import IST
 from tradedesk.data import moved_scrips
 
@@ -129,7 +131,52 @@ class Panels:
         return list(self.close.index)
 
 
-def load(db: Path = DB, *, now: datetime | None = None, tries: int = 40) -> Panels:
+# NSE's own wording on the filing that carries a company's results.
+FILED_RESULTS = "submitted to the exchange, the financial results"
+
+
+def filed_results(since: date, now: datetime, root: Path = filings.FILINGS_ROOT) -> pd.DataFrame:
+    """Results dates read from the companies' own stored filings (hourly, filings-watch).
+
+    In Nov 2026 four calls were missed because the exchange's calendar gave their results dates
+    only after the evening run, although each results filing had been stored by then. A filing made
+    before the open belongs to the day before, as the calendar dates the board meeting."""
+
+    start = datetime.combine(since, clock(), tzinfo=IST)
+    dates = {
+        (f.symbol, (f.when.astimezone(IST) - timedelta(hours=9, minutes=15)).date())
+        for f in filings.load(start, now, root)
+        if FILED_RESULTS in f.text.lower()
+    }
+    return pd.DataFrame(sorted(dates), columns=["symbol", "event_date"])
+
+
+def with_filed(calendar: pd.DataFrame, filed: pd.DataFrame) -> pd.DataFrame:
+    """The calendar's results dates, plus a filing's where the calendar has none near it. Results
+    come once a quarter, so a date up to 30 days before or 3 after is the same results: the
+    calendar's own date wins, and a corrected copy filed later is not a new event."""
+
+    known: dict[str, list[date]] = {}
+    for sym, day in calendar.itertuples(index=False):
+        known.setdefault(sym, []).append(pd.Timestamp(day).date())
+    added = []
+    for sym, day in filed.itertuples(index=False):
+        if not any(-3 <= (day - d).days <= 30 for d in known.get(sym, [])):
+            known.setdefault(sym, []).append(day)
+            added.append((sym, pd.Timestamp(day)))
+    if not added:
+        return calendar
+    extra = pd.DataFrame(added, columns=["symbol", "event_date"])
+    return pd.concat([calendar, extra], ignore_index=True) if len(calendar) else extra
+
+
+def load(
+    db: Path = DB,
+    *,
+    now: datetime | None = None,
+    tries: int = 40,
+    filings_root: Path = filings.FILINGS_ROOT,
+) -> Panels:
     import duckdb
 
     now = now or datetime.now(IST)
@@ -162,6 +209,8 @@ def load(db: Path = DB, *, now: datetime | None = None, tries: int = 40) -> Pane
         ).df()
     finally:
         con.close()
+    since_day = (now - timedelta(days=LOOKBACK_DAYS)).date()
+    events = with_filed(events, filed_results(since_day, now, filings_root))
     frame["day"] = pd.to_datetime(frame["ts"], unit="s", utc=True).dt.tz_convert(IST).dt.date
     panels = {
         k: frame.pivot_table(

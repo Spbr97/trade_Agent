@@ -415,3 +415,44 @@ def test_the_live_record_is_judged_after_charges() -> None:
          "excess_return": 0.004 + 0.0001 * i, "net_inr": 244.0} for i in range(30)]  # fmt: skip
     assert ed.verdict(rows)["mean_excess"] < 0
     assert ed.calls_for_proof() > 1000
+
+
+def _filing(root: Path, symbol: str, filed_at: str, text: str) -> None:
+    root.mkdir(parents=True, exist_ok=True)
+    row = {"symbol": symbol, "filed_at": f"{filed_at}+05:30", "category": "results",
+           "desc": "Outcome of Board Meeting", "text": text,
+           "seq_id": f"{symbol}{filed_at}"}  # fmt: skip
+    with (root / f"{filed_at[:10]}.jsonl").open("a", encoding="utf-8") as stream:
+        stream.write(json.dumps(row) + "\n")
+
+
+RESULTS_TEXT = "X Limited has submitted to the Exchange, the financial results for the period ended"
+
+
+def test_a_results_filing_dates_the_results_as_the_calendar_would(tmp_path: Path) -> None:
+    _filing(tmp_path, "EVENING", "2026-11-05T16:50:00", RESULTS_TEXT)
+    _filing(tmp_path, "MIDNIGHT", "2026-11-06T00:40:00", RESULTS_TEXT)  # Thursday's board meeting
+    _filing(tmp_path, "NOTICE", "2026-11-05T17:00:00", "to consider financial results")
+    got = ed.filed_results(date(2026, 11, 1), datetime(2026, 11, 6, 16, tzinfo=IST), tmp_path)
+    day = date(2026, 11, 5)
+    assert list(got.itertuples(index=False, name=None)) == [("EVENING", day), ("MIDNIGHT", day)]
+
+
+def test_the_calendars_date_wins_and_a_corrected_copy_is_not_new_results() -> None:
+    def frame(*rows: tuple[str, date]) -> pd.DataFrame:
+        return pd.DataFrame(list(rows), columns=["symbol", "event_date"])
+
+    calendar = frame(("HAS", date(2026, 11, 4)))
+    filed = frame(("HAS", date(2026, 11, 5)), ("LATE", date(2026, 11, 5)),
+                  ("LATE", date(2026, 11, 20)))  # fmt: skip
+    got = [(s, pd.Timestamp(d).date()) for s, d in ed.with_filed(calendar, filed).to_numpy()]
+    assert got == [("HAS", date(2026, 11, 4)), ("LATE", date(2026, 11, 5))]
+
+
+def test_a_results_date_the_calendar_lacks_still_makes_the_call() -> None:
+    p = _panels()
+    filed = pd.DataFrame({"symbol": ["JUMPY"], "event_date": [p.sessions[-2]]})
+    without = dataclasses.replace(p, events=p.events.iloc[:0])
+    assert ed.candidates(without) == []
+    found = ed.candidates(dataclasses.replace(p, events=ed.with_filed(without.events, filed)))
+    assert [c["symbol"] for c in found] == ["JUMPY"]

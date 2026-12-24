@@ -197,9 +197,9 @@ def track_record(
             lines.append(f"  {rule}: no resolved calls yet")
             continue
         n, avg, won = own
-        verdict = ""
+        verdict = " - makes money" if avg > 0 else " - loses money"
         if control is not None:
-            verdict = " - worse than random picks" if avg < control[1] else " - better than random"
+            verdict += f", {'less' if avg < control[1] else 'more'} than random picks"
         lines.append(f"  {rule}: {n} calls, avg {_rupees(avg)}, {won:.0%} made money{verdict}")
     if control is not None:
         n, avg, won = control
@@ -700,9 +700,11 @@ def current_link(*, root: Path = Path(".")) -> str | None:
 def multiday_brief(
     market: str, *, root: Path = Path("."), today: date | None = None, top: int = SUMMARY_TOP
 ) -> list[str]:
-    """The multi-day calls in a few lines: how many were armed, each rule's live record
-    against random picks, the first `top` names from the best-recorded rule with their buy day
-    and levels, and where the rest are."""
+    """The multi-day test in a few lines: how many were picked, each rule's live record against
+    random picks, the first `top` names from the best-recorded rule, and where the rest are.
+
+    No buy day, stop or target (2026-12-25): every rule here loses money after charges, and the
+    owner trades nothing until something is proven, so the push must not read like a trade."""
 
     every = _jsonl(root / REPORTS / CALLS[market])
     calls = [c for c in every if c.get("rule") != CONTROL_RULE]
@@ -711,13 +713,11 @@ def multiday_brief(
     today = today or datetime.now(IST).date()
     armed = max(str(c.get("armed_on") or "") for c in calls)
     fresh = [c for c in calls if c.get("armed_on") == armed]
-    buy_day = add_sessions(date.fromisoformat(armed), 1, market)
     by_rule = Counter(str(c.get("rule")) for c in fresh)
     cost = round_trip(market, root=root)
     lines = [
-        f"Multi-day calls armed {armed}: {len(fresh)} "
-        f"({', '.join(f'{k} {v}' for k, v in sorted(by_rule.items()))}), buy at the "
-        f"{buy_day:%a %d %b} open",
+        f"PAPER TEST, do not buy - multi-day rules on {armed}: {len(fresh)} picks "
+        f"({', '.join(f'{k} {v}' for k, v in sorted(by_rule.items()))})",
         *track_record(market, by_rule, every, cost),
     ]
 
@@ -727,27 +727,18 @@ def multiday_brief(
 
     order = sorted(by_rule, key=lambda r: (-avg(r), r))
     ranked = sorted(fresh, key=lambda c: (order.index(str(c.get("rule"))), str(c.get("symbol"))))
-    shown = 0
-    for call in ranked:
-        risk = _risk(call)
-        if risk is None or shown >= top:
-            continue
-        target = float(call.get("target_r") or 2.0) * risk
-        exit_day = add_sessions(buy_day, int(call.get("max_hold") or 10), market)
-        lines.append(
-            f"  {call.get('symbol')} [{call.get('rule')}] stop open-{_price(risk)}, "
-            f"target open+{_price(target)}, exit by {exit_day:%a %d %b}"
-        )
-        shown += 1
-    if len(fresh) > shown:
-        lines.append(f"  +{len(fresh) - shown} more on the dashboard: Research tab ({market})")
+    names = [f"{c.get('symbol')} [{c.get('rule')}]" for c in ranked if _risk(c) is not None][:top]
+    if names:
+        lines.append(f"Being tested: {', '.join(names)}")
+    if len(fresh) > len(names):
+        lines.append(f"  +{len(fresh) - len(names)} more on the dashboard: Research tab ({market})")
     entered = [
         c for c in calls
         if not c.get("outcome") and c.get("armed_on")
         and add_sessions(date.fromisoformat(str(c["armed_on"])), 1, market) == today
     ]  # fmt: skip
     if entered:
-        lines.append(f"Entered at today's open: {len(entered)} (levels on the Research tab)")
+        lines.append(f"Entered on paper at today's open: {len(entered)}")
     return lines
 
 
