@@ -133,6 +133,7 @@ def main(argv: list[str] | None = None) -> int:
             "review",
             "movers",
             "monthly",
+            "dates",
         ],
     )
     parser.add_argument("--market", choices=sorted(digests.CALLS))
@@ -148,7 +149,7 @@ def main(argv: list[str] | None = None) -> int:
     # each section reads its own files and the failed part says so (one failure must not
     # silence the whole evening - 2026-10-24, when everything was folded into them).
     if (
-        args.kind not in {"close", "weekly", "review", "multiday", "intraday"}
+        args.kind not in {"close", "weekly", "review", "multiday", "intraday", "dates"}
         and args.result != "success"
     ):
         if not (args.kind == "drift" and data_ready(args.market or "nse", now.date())):
@@ -198,6 +199,21 @@ def main(argv: list[str] | None = None) -> int:
         built = crypto_monthly.message(result)
         if built:
             _send(f"monthly:{result['month']}", *built)
+        return 0
+    if args.kind == "dates":
+        # In results season only: the stored results dates are too old or empty (2026-12-25).
+        from tradedesk.data import results_calendar
+
+        try:
+            read = json.loads((ROOT / "data" / results_calendar.LAST_READ).read_text("utf-8"))
+        except (OSError, ValueError):
+            read = {}
+        holidays = market_calendar.equity_holidays(ROOT / "config" / "market_calendar.yaml")
+        wrong = results_calendar.season_alarm(read, now, holidays)
+        if wrong:
+            _send(f"dates:{day}", "RESULTS DATES NOT CURRENT", wrong, urgent=True)
+        else:
+            print("results dates: nothing wrong, or outside results season")
         return 0
     if args.kind == "review":
         batch = review_batch(digests.review_items(root=root), _seen())

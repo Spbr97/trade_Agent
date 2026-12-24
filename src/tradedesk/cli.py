@@ -1000,10 +1000,13 @@ def data_refresh_results(
     ahead_days: int = typer.Option(60, help="Fetch announced meetings this far ahead."),
 ) -> None:
     """Fetch NSE's board-meeting calendar (results dates) into the store; safe to re-run."""
-    from tradedesk.broker.indstocks.models import IST
-    from tradedesk.data.results_calendar import fetch_nse_board_meetings
+    import json as _json
 
-    today = datetime.now(IST).date()
+    from tradedesk.broker.indstocks.models import IST
+    from tradedesk.data.results_calendar import LAST_READ, fetch_nse_board_meetings, last_read
+
+    now = datetime.now(IST)
+    today = now.date()
     events = fetch_nse_board_meetings(
         today - timedelta(days=back_days), today + timedelta(days=ahead_days)
     )
@@ -1012,6 +1015,9 @@ def data_refresh_results(
         raise typer.Exit(code=1)
     with _store(db) as store:
         n = store.upsert_results_events(events)
+    note = db.parent / LAST_READ
+    note.parent.mkdir(parents=True, exist_ok=True)
+    note.write_text(_json.dumps(last_read(events, now), indent=1), encoding="utf-8")
     first, last = today - timedelta(days=back_days), today + timedelta(days=ahead_days)
     typer.echo(f"{n} results events stored ({first} to {last})")
 
