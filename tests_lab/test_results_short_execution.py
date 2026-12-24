@@ -6,10 +6,10 @@ from datetime import date, datetime
 
 import duckdb
 import pytest
-
-from tradedesk.broker.indstocks.models import IST
 from tradedesk_lab import amount_test as am
 from tradedesk_lab import results_short_execution as ex
+
+from tradedesk.broker.indstocks.models import IST
 
 TRADE = {"key": "ABC:2026-09-30", "scrip_code": "NSE_1", "day": "2026-12-09", "net": 0.02}
 
