@@ -15,6 +15,10 @@ NSE Clearing's published risk file (scripts/option_margin.py) because the owner 
 for an online figure until real trading starts. Each book also trades on expiry days, when the
 exchange doubles its charge on sold options, so it uses the highest session checked, rounded up.
 
+The straddles' bars are read once, on their first 60 counted sessions, and stay as read: the plain
+one with the 40% stop from 2026-12-28 (tradedesk_lab/option_income.py), the protected ones from
+2026-11-11 (tradedesk_lab/hedged_straddle.py).
+
 A straddle whose last 20 sessions sum to a loss is marked PAUSE: a risk limit, set before any real
 money, that cannot be tested because expired option history is unavailable. The paper trial keeps
 running through a pause. Drift has no such mark: tradedesk_lab/drift_months.py tested the same idea
@@ -59,6 +63,9 @@ STRADDLE_SESSIONS_NEEDED = 60
 CONDOR_WEEKS_NEEDED = 12
 STRADDLE_PAUSE_SESSIONS = 20
 STRADDLES = {"straddle_30": "Straddle, 30% stop", "straddle_40": "Straddle, 40% stop"}
+STRADDLE_JUDGED = "straddle_40"
+STRADDLE_BAR_FROM = "2026-12-28"  # earlier sessions were seen before the bar was written
+STRADDLE_PROFIT_TO_LOSS, STRADDLE_T = 1.5, 2.0
 CORE_SWITCH = 0.0035  # one Nifty ETF round trip on a Rs 10,000 slot (tradedesk_lab/drift_core.py)
 # The protected straddle's forward paper trial (tradedesk_lab/hedged_straddle.py, from 2026-11-11).
 HEDGED_LEDGER = Path("data/m14_m18/hedged_straddle/ledger.jsonl")
@@ -212,6 +219,38 @@ def option_row(
     )  # fmt: skip
 
 
+def bar_verdict(
+    rows: Sequence[Mapping[str, Any]],
+    margin: float,
+    nifty: pd.Series | None,
+    t_needed: float | None = None,
+) -> str:
+    """A straddle's bar read on its first 60 counted sessions; later ones never move it."""
+
+    mine = rows[:STRADDLE_SESSIONS_NEEDED]
+    row = option_row("", mine, margin, nifty, STRADDLE_SESSIONS_NEEDED, "")
+    if len(mine) < STRADDLE_SESSIONS_NEEDED or row["ahead"] is None:
+        return str(row["verdict"])
+    nets = pd.Series([float(r["net_inr"]) for r in mine])
+    error = float(nets.std()) / math.sqrt(len(nets))
+    fails = []
+    if row["profit_inr"] < STRADDLE_PROFIT_TO_LOSS * -row["loss_inr"]:
+        fails.append("profit under 1.5 times loss")
+    if t_needed is not None and (error == 0 or float(nets.mean()) / error < t_needed):
+        fails.append(f"t under {t_needed}")
+    if any(
+        -float(r["net_inr"]) > float(r["cap_inr"]) + float(r["costs_inr"]) + 0.01
+        for r in mine
+        if "cap_inr" in r
+    ):
+        fails.append("a session lost more than its cap")
+    if float(nets.iloc[-STRADDLE_PAUSE_SESSIONS:].sum()) <= 0:
+        fails.append("last 20 sessions not in profit")
+    if not row["ahead"]:
+        fails.append("behind the Nifty")
+    return f"Bar failed: {', '.join(fails)}" if fails else "Bar PASSED: a proposal, not an order"
+
+
 def _paused(row: dict[str, Any], rows: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
     """Mark a straddle PAUSE when its last 20 sessions sum to a loss (see the module docstring)."""
 
@@ -273,11 +312,19 @@ def build(
         out.append(row)
     margin_note = (
         "Per lot. The Rs 1 lakh figure uses Rs 3 lakh of margin: what one lot needs on an expiry "
-        "day by NSE's risk file (Rs 2.1-2.5 lakh on other days). Your broker may ask for more."
+        "day by NSE's risk file (Rs 2.1-2.5 lakh on other days). A sudden 3% Nifty move would cost "
+        "about Rs 24,000-44,000. The 40% stop is judged on 60 sessions from 28 Dec 2026; the 45 "
+        "before that are shown, not counted."
     )
     for rule, name in STRADDLES.items():
         mine = [r for r in option_rows if r.get("rule") == rule]
         row = option_row(name, mine, STRADDLE_MARGIN, nifty, STRADDLE_SESSIONS_NEEDED, margin_note)
+        counted = [r for r in mine if str(r["closed_on"])[:10] >= STRADDLE_BAR_FROM]
+        row["verdict"] = (
+            bar_verdict(counted, STRADDLE_MARGIN, nifty, STRADDLE_T)
+            if rule == STRADDLE_JUDGED
+            else "Reported only: the 40% stop is the judged rule"
+        )
         out.append(_paused(row, mine))
     hedged_note = (
         "Per lot, loss capped by bought options. The Rs 1 lakh figure uses Rs 1.6 lakh of margin: "
@@ -286,6 +333,7 @@ def build(
     for rule, name in HEDGED.items():
         mine = [r for r in hedged_rows if r.get("rule") == rule]
         row = option_row(name, mine, HEDGED_MARGIN, nifty, STRADDLE_SESSIONS_NEEDED, hedged_note)
+        row["verdict"] = bar_verdict(mine, HEDGED_MARGIN, nifty)
         out.append(_paused(row, mine))
     condors = [r for r in option_rows if r.get("rule") == "condor"]
     out.append(

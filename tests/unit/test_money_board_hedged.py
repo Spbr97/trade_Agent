@@ -36,6 +36,17 @@ def test_protected_straddles_sit_between_the_straddles_and_the_condor() -> None:
     assert rows["Protected straddle, no stop"]["closed"] == 0
 
 
+def test_a_protected_straddles_bar_fails_when_a_session_loses_more_than_its_cap() -> None:
+    rows = [_hedged("hedged_40", "2026-11-11", 2_000.0)] * 59
+    beyond = {**_hedged("hedged_40", "2026-11-11", -900.0), "cap_inr": 700.0, "costs_inr": 150.0}
+    within = {**beyond, "cap_inr": 800.0}
+    name = "Protected straddle, 40% stop"
+    assert _build([*rows, beyond])[name]["verdict"] == (
+        "Bar failed: a session lost more than its cap"
+    )
+    assert _build([*rows, within])[name]["verdict"] == "Bar PASSED: a proposal, not an order"
+
+
 def test_a_protected_straddle_is_paused_after_twenty_losing_sessions() -> None:
     losing = [_hedged("hedged_40", "2026-11-11", -50.0)] * mb.STRADDLE_PAUSE_SESSIONS
     assert _build(losing)["Protected straddle, 40% stop"]["verdict"].startswith("PAUSE")

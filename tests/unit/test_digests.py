@@ -235,7 +235,7 @@ def test_every_call_push_carries_its_rules_live_record_against_random(tmp_path: 
     rnd = 10_000 * (0.10 - cost)
     assert "after all charges incl. TDS" in body and "tax" not in body.split("RESEARCH")[0]
     assert f"dip: 2 calls, avg {digests._rupees(dip)}, 50% made money" in body
-    assert "worse than random picks" in body
+    assert "less than random picks" in body
     assert f"random picks: 1 calls, avg {digests._rupees(rnd)}, 100% made money" in body
 
 
@@ -259,8 +259,10 @@ def test_the_evening_summary_is_one_push_with_the_top_calls_and_where_the_rest_a
     title, body = out[0]
     assert title == "NSE evening summary 23 Oct"
     assert "NSE end of day 2026-10-23" in body and "intraday study" in body
-    assert "Multi-day calls armed 2026-10-23: 12 (dip 12), buy at the Mon 26 Oct open" in body
-    assert body.count("[dip] stop open-") == digests.SUMMARY_TOP
+    assert "PAPER TEST, do not buy - multi-day rules on 2026-10-23: 12 picks (dip 12)" in body
+    assert body.count("[dip]") == digests.SUMMARY_TOP
+    for word in ("stop open", "target", "exit by", "buy at"):  # nothing that reads like a trade
+        assert word not in body
     assert "+7 more on the dashboard: Research tab (nse)" in body
     assert "R1" not in body  # the random control is never listed as a call
     assert "Dashboard: https://example.trycloudflare.com" in body

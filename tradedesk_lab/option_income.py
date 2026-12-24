@@ -20,7 +20,21 @@ Costs per leg trade (config/risk.yaml `option_costs`, statutory NSE rates; broke
 until checked against a contract note): STT on the sell premium, exchange and SEBI fees on both
 sides, stamp duty on the buy, GST on brokerage + exchange + SEBI, brokerage per order. One lot.
 A day on which Nifty does not move in the first polls is treated as a holiday and not traded.
-Judge after 60 straddle sessions and 12 condor weeks: mean net per lot, worst day, worst week.
+
+BAR FOR THE STRADDLE (written 2026-12-25, before any session it counts). Until then this file said
+only "judge after 60 sessions", and 45 had already been seen, so those are shown and never counted.
+The judged rule is straddle_40, one lot, on the first 60 sessions from 2026-12-28 (to about
+2027-03-24), read once by src/tradedesk/money_board.py. It passes only if all hold after charges:
+  1. total profit at least 1.5 times total loss;
+  2. mean session above zero with t >= 2.0;
+  3. the last 20 of the 60 sum to a profit;
+  4. more than holding the Nifty over the same days on the Rs 3 lakh one lot needs.
+straddle_30 is reported only. Resampling the 45 seen sessions around a chosen true mean: a rule
+worth nothing passes 2.8% of the time, December's pace (Rs 468 a session) 33%, the whole record's
+pace (Rs 857) 77%. A pass is a proposal to the owner, never an order, and is quoted with what no
+stop can prevent: by NSE's risk file a sudden 3.1% Nifty move costs a plain lot about Rs 24,000 to
+44,000, and a lot with 300-point protection Rs 2,400 to 9,800. The condor has no bar yet; its 12
+weeks are a progress mark, not a verdict.
 
 Stress (2026-10-31): selling straddles wins small and often, so the win rate hides the risk. Each
 straddle records its worst open loss of the day (marked at the ask every minute) and the summary
