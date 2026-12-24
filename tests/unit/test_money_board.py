@@ -101,14 +101,6 @@ def test_the_losing_condor_stays_on_the_board_at_its_expiry_day_margin() -> None
     assert condor["ahead"] is False
 
 
-def test_a_protected_straddle_is_scaled_by_its_own_smaller_margin() -> None:
-    rows = [_option("hedged_40", "2026-10-20", 3200.0)]
-    board = mb.build([], [], {}, _nifty(100.0, 101.0), date(2026, 10, 23), NOW, rows)
-    (row,) = [r for r in board["rows"] if r["name"] == "Protected straddle, 40% stop"]
-    assert row["per_lakh"] == pytest.approx(2000.0)
-    assert row["verdict"] == "Too early: 1 of 60 closed"
-
-
 def test_nothing_is_called_ahead_before_enough_trades_close() -> None:
     rows = [_option("straddle_40", "2026-10-20", 50_000.0)]
     assert _build([], rows)["rows"][2]["verdict"] == "Too early: 1 of 60 closed"

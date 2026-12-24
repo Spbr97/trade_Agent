@@ -1,4 +1,4 @@
-"""money_board: the protected straddles appear per lot, with no Rs 1 lakh figure yet."""
+"""money_board: the protected straddles appear per lot and per Rs 1 lakh of their own margin."""
 
 from __future__ import annotations
 
@@ -30,7 +30,8 @@ def test_protected_straddles_sit_between_the_straddles_and_the_condor() -> None:
     row = rows["Protected straddle, 30% stop"]
     assert (row["closed"], row["won"], row["rupees"]) == (2, 1, 500.0)
     assert (row["profit_inr"], row["loss_inr"]) == (900.0, -400.0)
-    assert row["per_lakh"] is None and row["ahead"] is None
+    assert row["per_lakh"] == 312.5  # Rs 500 on the Rs 1.6 lakh one lot needs
+    assert row["ahead"] is False  # the Nifty made Rs 1,000 on Rs 1 lakh
     assert row["verdict"] == "Too early: 2 of 60 closed"
     assert rows["Protected straddle, no stop"]["closed"] == 0
 
