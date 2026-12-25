@@ -62,6 +62,17 @@ other gap, size, holding rule or haircut is tried on these events.
 Reported, not judged: the same purchase sold on the same day without tendering, the Nifty, the
 Rs 50,000 size, the tax version, each year (2022 is the stress year), and results by gap.
 
+RESULT (run once, 2026-12-25): FAILS parts 3 and 4. 129 calls, 56% won, +2.07% a call after charges
+(median +1.15%), profit Rs 1,34,948 against loss Rs 68,177. But the market made more over the same
+days: -0.49% a call against it, t -0.23, and the halves lead by +0.54% and -1.50%. A call by year:
+2021 +7.7%, 2022 +0.2%, 2023 +3.5%, 2024 -0.8%, 2025 +3.8%, 2026 +0.1%. The Rs 1 lakh book makes
+Rs 43,653 to Rs 49,565 whatever the order (median Rs 46,976, worst fall Rs 11,189, 96 trades); the
+Nifty made Rs 60,474 on Rs 1 lakh from the first purchase to the last sale. Rs 50,000 a call:
++2.58%, +0.02% against the market. With the 10% cut of 2024-26: +1.67%.
+WHY. The tender adds 6.0% a call, but the stock, bought while it still carries the right to tender,
+then falls 6.5% behind the market (t -5.5). The price already charges for the tender, so buying it
+just before the record date earns the market's return and no more.
+
     python -m tradedesk_lab.buyback_tender
 """
 
