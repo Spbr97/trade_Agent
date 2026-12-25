@@ -83,6 +83,7 @@ def test_a_stock_opening_above_the_offer_on_the_last_day_is_sold_there():
     assert call is not None and not call["tendered"] and call["exit_i"] == 35
     assert call["net"] == pytest.approx(1.25 * 0.9995 - 1.0005)
     assert call["taken"] == 0
+    assert call["hold"] == call["net"]  # nothing was tendered: the stock alone is the call
 
 
 def test_a_split_on_the_way_does_not_look_like_a_loss():

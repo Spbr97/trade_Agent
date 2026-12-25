@@ -18,9 +18,10 @@ out of 162 (the exchange lists 165 ex-dates; the other three were open-market bu
   - `reserved` and `tendered` for small holders from the completion notices, valid bids where both
     counts are printed. A machine reading counts only if the printed response equals tendered /
     reserved and `reserved` is 15% of the buyback or the two rows add up to it. The other 31 were
-    read on the page, and 16 machine readings drawn at random all matched it. Thirteen of 2026
-    agree with ipoguru.in, which also gives the two (Bajaj Auto, Zydus 2026) whose notice would
-    not open. Two have no notice (KDDL 2024, InfoBeans 2025);
+    read by hand: 19 on the printed page, 12 in the recognised text with the sums checked. Sixteen
+    machine readings drawn at random all matched the page. Thirteen of 2026 agree with ipoguru.in,
+    which also gives the two (Bajaj Auto, Zydus 2026) whose notice would not open. Two have no
+    notice (KDDL 2024, InfoBeans 2025);
   - `known_price` is the offer price on file at the open of the buying day. Three offers were
     raised that evening (L&T 2023, Tracxn 2025, Zydus 2026). At the older price L&T and Zydus fail
     the 10% filter, so 129 calls are left;
@@ -69,9 +70,13 @@ days: -0.49% a call against it, t -0.23, and the halves lead by +0.54% and -1.50
 Rs 43,653 to Rs 49,565 whatever the order (median Rs 46,976, worst fall Rs 11,189, 96 trades); the
 Nifty made Rs 60,474 on Rs 1 lakh from the first purchase to the last sale. Rs 50,000 a call:
 +2.58%, +0.02% against the market. With the 10% cut of 2024-26: +1.67%.
-WHY. The tender adds 6.0% a call, but the stock, bought while it still carries the right to tender,
-then falls 6.5% behind the market (t -5.5). The price already charges for the tender, so buying it
+WHY. The tender adds 6.7% a call, but the stock, bought while it still carries the right to tender,
+then falls 7.2% behind the market (t -6.9). The price already charges for the tender, so buying it
 just before the record date earns the market's return and no more.
+CHECKED. All 125 calls whose stock still trades under the same name were recomputed from the raw
+exchange files without this module's trade(): every one matches. The stock-alone figure was wrong in
+the first report for the four calls sold above the offer; the run was repeated for it, and every
+call and every part of the bar came out the same.
 
     python -m tradedesk_lab.buyback_tender
 """
@@ -243,9 +248,10 @@ def trade(
     if tendered:
         money = taken * offer.price
         back = money * (1 - TENDER_STT) - costs.demat - TENDER_FEE + sale(qty - taken, rest_price)
-        out = sold
+        out, alone = sold, sale(qty, rest_price)
     else:
         money, back, out = 0.0, sale(qty, last_open), last
+        alone = back  # nothing was tendered, so the stock alone is the call itself
     cut = money * TAX_CUT if TAXED[0] <= offer.settled <= TAXED[1] else 0.0
     return {
         "symbol": offer.symbol, "record": offer.record, "entry_i": entry, "exit_i": out,
@@ -253,7 +259,7 @@ def trade(
         / float(stock.raw_close[entry - 1]) - 1, "tendered": tendered,
         "taken": taken / qty, "read": offer.tendered is not None, "rest_price": rest_price,
         "net": (back - cost_in) / spent - 1, "net_taxed": (back - cut - cost_in) / spent - 1,
-        "hold": (sale(qty, rest_price) - cost_in) / spent - 1, "spent": spent,
+        "hold": (alone - cost_in) / spent - 1, "spent": spent,
         "rupees": back - cost_in - spent,
     }  # fmt: skip
 
@@ -305,12 +311,15 @@ def summary(calls: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
     def mean(name: str) -> float:
         return float(np.mean([c[name] for c in calls]))
 
+    alone = [c["hold"] - c["market"] for c in calls]  # the same purchase without tendering
     return {
         "calls": len(calls), "win_rate": float(np.mean([r > 0 for r in rupees])),
         "mean_net": mean("net"), "median_net": float(np.median([c["net"] for c in calls])),
         "mean_lead": mean("lead"), "t_lead": t_by_week([c["lead"] for c in calls],
                                                        [c["record"] for c in calls]),
         "mean_taxed": mean("net_taxed"), "mean_hold": mean("hold"), "mean_market": mean("market"),
+        "mean_hold_lead": float(np.mean(alone)),
+        "t_hold_lead": t_by_week(alone, [c["record"] for c in calls]),
         "mean_nifty": mean("nifty"), "mean_gap": mean("gap"), "mean_taken": mean("taken"),
         "sold_above_the_offer": sum(not c["tendered"] for c in calls),
         "profit": sum(r for r in rupees if r > 0), "loss": -sum(r for r in rupees if r < 0),
