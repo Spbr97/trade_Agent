@@ -1,4 +1,4 @@
-"""A trial's first pass counts only after one repeat on trades entered later."""
+"""A day trade's first pass counts only after one repeat on later trades; a slow trial's at once."""
 
 from __future__ import annotations
 
@@ -74,12 +74,19 @@ def _call(week: int, lead: float, *, open_: bool = False) -> dict[str, Any]:
     return {**call, "exit_on": str(entry + timedelta(days=28)), "net": lead, "excess": lead}
 
 
-def test_held_calls_wait_for_every_call_of_the_block_to_close() -> None:
-    # five closed by week 8 (entered in weeks 0-4): the fresh block is entered in weeks 9-20
-    rows = [_call(w, 0.01 + 0.001 * (w % 3)) for w in range(20)]
-    late = START + timedelta(weeks=40)
-    waiting = tr.held_calls([*rows, _call(20, 0.0, open_=True)], _five_trades, late)
-    assert waiting["passed_on"] == str(START + timedelta(weeks=4, days=28))
-    assert waiting["status"] == "repeating" and waiting["fresh"] == 12
-    done = tr.held_calls([*rows, _call(20, 0.01)], _five_trades, late)
-    assert done["status"] == "confirmed" and done["trades"] == 12
+def test_a_slow_trial_passes_the_first_night_enough_of_its_calls_have_closed() -> None:
+    closed = [_call(w, 0.01) for w in range(4)]
+    waiting = [_call(w, 0.0, open_=True) for w in range(4, 9)]
+    assert tr.held_calls([*closed, *waiting], _five_trades) == {}
+    night = str(START + timedelta(weeks=4, days=28))
+    got = tr.held_calls([*closed, _call(4, 0.01), *waiting[1:]], _five_trades)
+    assert got == {"status": "passed", "passed_on": night, "holds": True}
+
+
+def test_a_slow_trial_that_slips_back_under_its_bar_says_so() -> None:
+    def making_money(rows: list[Any]) -> bool:
+        return len(rows) >= 5 and sum(r["net"] for r in rows) > 0
+
+    rows = [_call(w, 0.01) for w in range(5)] + [_call(5, -0.2)]
+    got = tr.held_calls(rows, making_money)
+    assert got["status"] == "passed" and got["holds"] is False

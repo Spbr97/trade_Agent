@@ -344,13 +344,31 @@ def test_verdict_date_counts_weekdays() -> None:
     assert digests._about(date(2026, 11, 20), 2, "weeks") == date(2026, 12, 4)
 
 
-def test_a_trial_is_a_proposal_only_after_it_repeats() -> None:
+def test_the_earlier_convergence_calls_are_told_beside_the_trial(tmp_path: Path) -> None:
+    path = tmp_path / digests.LAB / "convergence/forward.json"
+    path.parent.mkdir(parents=True)
+    report: dict = {"status": "collecting", "closed": 0, "open": 4, "unscored_before": {}}
+    path.write_text(json.dumps(report), encoding="utf-8")
+    line = digests.trial_progress_lines(date(2026, 12, 25), root=tmp_path)[-1]
+    assert line == "  Convergence: 0 closed, 4 open (bar 30+ closed calls, t >= 2.0) - collecting"
+    early = {"calls": 40, "closed": 12, "mean_net": 0.031, "mean_excess_week": -0.004}
+    path.write_text(json.dumps({**report, "unscored_before": early}), encoding="utf-8")
+    line = digests.trial_progress_lines(date(2026, 12, 25), root=tmp_path)[-1]
+    assert "; 12 of 40 earlier calls closed at +3.1% each, -0.4% vs market (bar" in line
+
+
+def test_a_trial_is_a_proposal_only_once_it_has_passed() -> None:
     state = digests._trial_state
     assert state({"status": "collecting"}) == "collecting"
     assert state({"status": "failing", "closed": 31, "repeat": {}}) == "not passing"
     repeat = {"status": "repeating", "passed_on": "2027-02-12", "fresh": 4, "needed": 20}
     once = state({"status": "passed", "repeat": repeat})
     assert once == "passed once on 2027-02-12, now repeating on fresh trades: 4 of 20 days"
-    assert state({"status": "passed", "closed": 31, "repeat": repeat}).endswith("4 of 20 weeks")
+    slow = {"status": "passed", "passed_on": "2027-10-04", "holds": True}
+    assert state({"status": "passed", "closed": 31, "repeat": slow}) == (
+        "PASSED on 2027-10-04: a proposal for you, not an order"
+    )
+    slipped = state({"status": "failing", "closed": 40, "repeat": {**slow, "holds": False}})
+    assert slipped.endswith("its record has since slipped below the bar")
     assert "finished" in state({"status": "passed", "repeat": {"status": "did not repeat"}})
     assert "a proposal for you, not an order" in state({"repeat": {"status": "confirmed"}})

@@ -556,20 +556,22 @@ def _about(today: date, remaining: int, unit: str) -> date:
 
 
 def _trial_state(report: Mapping[str, Any]) -> str:
-    """A trial's own bar is read every night, so one pass has to repeat on fresh trades
-    (tradedesk_lab/trial_repeat.py) before it is worth telling the owner to look."""
+    """Whether a trial has earned the owner's attention (tradedesk_lab/trial_repeat.py): a day
+    trade has to repeat its first pass on fresh trades, a slow trial's own bar is enough."""
 
     repeat = report.get("repeat") or {}
     state = repeat.get("status")
     if state == "confirmed":
         return "PASSED TWICE: a proposal for you, not an order"
+    if state == "passed":
+        slipped = "" if repeat.get("holds") else ", but its record has since slipped below the bar"
+        return f"PASSED on {repeat.get('passed_on')}: a proposal for you, not an order{slipped}"
     if state == "did not repeat":
         return "passed once, then failed on fresh trades: finished"
     if state == "repeating":
-        unit = "weeks" if "closed" in report else "days"
         return (
             f"passed once on {repeat.get('passed_on')}, now repeating on fresh trades: "
-            f"{repeat.get('fresh')} of {repeat.get('needed')} {unit}"
+            f"{repeat.get('fresh')} of {repeat.get('needed')} days"
         )
     return "not passing" if report.get("status") in {"failed", "failing"} else "collecting"
 
@@ -600,6 +602,12 @@ def trial_progress_lines(today: date, *, root: Path = Path(".")) -> list[str]:
             )
         else:
             done = f"{report.get('closed', 0)} closed, {report.get('open', 0)} open"
+            early = report.get("unscored_before") or {}
+            if early.get("closed"):
+                done += (
+                    f"; {early['closed']} of {early['calls']} earlier calls closed at "
+                    f"{early['mean_net']:+.1%} each, {early['mean_excess_week']:+.1%} vs market"
+                )
         lines.append(f"  {label}: {done} ({bar}) - {_trial_state(report)}")
     return lines if len(lines) > 1 else []
 

@@ -20,11 +20,17 @@ because the bar stays open as calls close. About 33 calls a year and a 60-sessio
 closed calls takes over a year: a slow answer, accepted because no faster honest one exists. The
 other amounts are reported beside it and never decide it.
 
+ALSO REPORTED, NEVER JUDGED (added 2026-12-25): convergence_unscored.csv, the 40 calls entered from
+17 August to 8 November 2026, too late for convergence.py to score and too early for this trial.
+They were listed before any of their results was read and the last closes in early February 2027.
+28 of them were entered in October, so they are close to one bet: an early look, not a verdict.
+
     python scripts/convergence_forward.py
 """
 
 from __future__ import annotations
 
+import csv
 import json
 from collections.abc import Iterable, Mapping
 from datetime import date, datetime, timedelta
@@ -49,6 +55,7 @@ FROM = date(2026, 11, 9)
 OUT_DIR = OUTPUT / "convergence"
 LEDGER = OUT_DIR / "forward.jsonl"
 VERDICT = OUT_DIR / "forward.json"
+UNSCORED = Path(__file__).with_name("convergence_unscored.csv")
 NEED, WINDOW = cv.VARIANTS["two_in_60"]
 HOLD = cv.HOLD
 MIN_CLOSED = 30
@@ -141,6 +148,26 @@ def closed_pass(rows: Iterable[Mapping[str, Any]]) -> bool:
     return bool(judge({r["key"]: r for r in rows})["status"] == "passed")
 
 
+def unscored(measure: Any, path: Path = UNSCORED) -> dict[str, Any]:
+    """How the 40 calls between the study and this trial are doing. Reported, never judged."""
+
+    with path.open(encoding="utf-8", newline="") as fh:
+        listed = list(csv.DictReader(fh))
+    row = {str(d): i for i, d in enumerate(measure.p.close.index)}
+    results = [
+        measure.call(c["code"], row[c["entry_on"]], str(HOLD))
+        for c in listed
+        if c["entry_on"] in row and c["code"] in measure.column
+    ]
+    closed = pd.DataFrame([r for r in results if r])
+    out: dict[str, Any] = {"calls": len(listed), "closed": len(closed)}
+    if len(closed):
+        lead, t, weeks = nl.week_t(closed)
+        out |= {"mean_net": float(closed["net"].mean()), "mean_excess_week": lead, "t_excess": t,
+                "win_rate": float((closed["net"] > 0).mean()), "weeks": weeks}  # fmt: skip
+    return out
+
+
 def by_amount(calls: Mapping[str, Mapping[str, Any]], cm: Any) -> dict[str, dict[str, float]]:
     """Closed calls' rupees at each amount, on that amount's own charges."""
 
@@ -201,7 +228,8 @@ def run(*, now: datetime | None = None) -> dict[str, Any]:
     verdict = {
         "generated_at": now.isoformat(), "from": str(FROM), "new_rows": len(new),
         **judge(calls), "by_amount": by_amount(calls, measure.cm),
-        "repeat": trial_repeat.held_calls(list(calls.values()), closed_pass, today),
+        "repeat": trial_repeat.held_calls(list(calls.values()), closed_pass),
+        "unscored_before": unscored(measure),
         "open_calls": [c["key"] for c in calls.values() if "exit_on" not in c],
     }  # fmt: skip
     VERDICT.write_text(json.dumps(verdict, indent=2, default=str), encoding="utf-8")

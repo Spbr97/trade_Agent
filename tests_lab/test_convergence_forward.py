@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import csv
 from datetime import date, datetime, timedelta
+from pathlib import Path
 from types import SimpleNamespace
 
 import pandas as pd
@@ -123,3 +125,27 @@ def test_each_amount_pays_its_own_charges() -> None:
     table = fw.by_amount(calls, FlatCost())
     assert table["10000"]["mean_rupees"] == pytest.approx(1000 - 100)
     assert table["100000"]["mean_rupees"] == pytest.approx(10000 - 100)
+
+
+def test_the_calls_no_study_scored_are_listed_once_and_lie_between_the_two() -> None:
+    with fw.UNSCORED.open(encoding="utf-8", newline="") as fh:
+        listed = list(csv.DictReader(fh))
+    days = [date.fromisoformat(c["entry_on"]) for c in listed]
+    assert len(listed) == len({(c["code"], c["entry_on"]) for c in listed}) == 40
+    assert date(2026, 8, 12) < min(days) and max(days) < fw.FROM
+    assert all(len(c["kinds"].split("+")) >= fw.NEED for c in listed)
+
+
+def test_unscored_calls_are_reported_as_they_close(tmp_path: Path) -> None:
+    path = tmp_path / "list.csv"
+    path.write_text(
+        "code,symbol,entry_on,kinds\n"
+        f"S,ABC,{DAYS[5]},both_up+fund_bulk\n"
+        f"S,ABC,{DAYS[40]},both_up+fund_bulk\n"
+        f"GONE,XYZ,{DAYS[5]},both_up+fund_bulk\n",
+        encoding="utf-8",
+    )
+    early = fw.unscored(_measure(stop=70), path)  # only the first has seen its sixtieth close
+    assert (early["calls"], early["closed"]) == (3, 1)
+    assert early["mean_net"] == pytest.approx(0.05)
+    assert fw.unscored(_measure(stop=20), path) == {"calls": 3, "closed": 0}
