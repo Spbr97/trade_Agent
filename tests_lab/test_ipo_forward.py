@@ -52,6 +52,8 @@ def test_an_open_outside_the_band_is_not_a_call(opening: float) -> None:
 def test_the_band_edges() -> None:
     assert _rows([IPO], panels=_panels(110.0))
     assert _rows([IPO], panels=_panels(129.99))
+    assert _rows([{**IPO, "issue": 48.0}], panels=_panels(52.8))  # exactly 10%
+    assert _rows([{**IPO, "issue": 26.0}], panels=_panels(33.8)) == []  # exactly 30%
 
 
 def test_a_listing_before_the_trial_does_not_count() -> None:

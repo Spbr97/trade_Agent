@@ -14,6 +14,10 @@ as one unit; positive excess in both halves (split at the median listing date). 
 "collecting". At 30 or more and not all met: "failing", which can recover. About 25-30 such listings
 a year at the recent pace, so the first judgement is about a year away.
 
+SECOND SAMPLE (2026-12-25, ipo_second_sample.py): on the 77 such IPOs of 2006 to October 2016 the
+same rule lost 5.8% a call and 4.9% against the market. So the lead counts as zero in every profit
+estimate, and this trial, unchanged, is what can still bring it back.
+
     python scripts/ipo_forward.py
 """
 
@@ -61,7 +65,7 @@ def new_rows(
         opening = float(p.open[code].iat[index[listed]])
         if not (math.isfinite(opening) and opening > 0):
             continue
-        gain = opening / ipo["issue"] - 1
+        gain = round(opening / ipo["issue"] - 1, 9)  # 52.80 on an issue at 48 is 10%, not 9.99...%
         if BAND[0] <= gain < BAND[1]:
             call = {
                 "event": "call", "key": symbol, "code": code, "entry_on": str(listed),
@@ -123,7 +127,7 @@ def run(*, now: datetime | None = None) -> dict[str, Any]:
     verdict = {
         "generated_at": now.isoformat(), "from": str(FROM), "new_rows": len(new), **cf.judge(calls),
         "by_amount": cf.by_amount(calls, _cost_model()),
-        "repeat": trial_repeat.held_calls(list(calls.values()), cf.closed_pass, now.date()),
+        "repeat": trial_repeat.held_calls(list(calls.values()), cf.closed_pass),
         "open_calls": [k for k, c in calls.items() if "exit_on" not in c],
     }  # fmt: skip
     VERDICT.write_text(json.dumps(verdict, indent=2, default=str), encoding="utf-8")
