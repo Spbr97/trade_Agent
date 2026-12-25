@@ -35,6 +35,12 @@ from now on. Fail: its lead counts as zero in every profit estimate until its fo
 as with the IPOs. The forward trial runs on unchanged either way. No other panel, window, hold or
 signal is tried. Reported, not judged: the study's own six-part bar on each panel, each year, C
 without its five best, and the calls that only C has.
+AMENDED 2026-12-26, before the run, having seen names, dates and counts (A 199 calls, B 205, C 208)
+and never a return. The rule and the bar are as first written; the data are repaired. The exchange's
+rename list has gaps: a missing name whose ISIN a listed company carries later (8 of them), or whose
+daily moves are a listed share's own (11), is that share's old symbol and not a loss. Rights
+entitlements are not companies. EASEMYTRIP, MAXESTATES and TDPOWERSYS are listed today, but the
+store lacks 200 to 1,100 of their liquid sessions, so C reads them whole from the exchange's files.
 WHAT IT CANNOT SAY. This is no second sample: the years and nearly all the calls are the study's. A
 fail shows its history was flattered; a pass does not prove the lead.
 
@@ -44,6 +50,7 @@ fail shows its history was flattered; a pass does not prove the lead.
 from __future__ import annotations
 
 import json
+from collections import defaultdict
 from collections.abc import Iterable, Mapping, Sequence
 from datetime import date, datetime
 from pathlib import Path
@@ -68,6 +75,7 @@ STAKES, FIGURES = OUT_DIR / "stakes.jsonl", OUT_DIR / "figures.jsonl"
 FILES_FROM = date(2019, 10, 1)  # 60 sessions of prior strength before the first possible call
 LAST_DAY = date(2026, 11, 13)  # the last saved daily file
 ENTRIES_BEFORE = date(2026, 8, 17)
+CUT_SHORT = ("EASEMYTRIP", "MAXESTATES", "TDPOWERSYS")  # the store lacks 200+ liquid sessions
 NEED, WINDOW = cv.VARIANTS["two_in_60"]
 MIN_T, BEST, STUDY_CALLS = 2.0, 5, 199
 FIELDS = ("open", "high", "close", "volume")
@@ -75,12 +83,17 @@ BLANK = {k: [""] for k in (*FIELDS, "low", "prevclose", "turnover")}
 Changes = Sequence[tuple[str, str, date]]
 
 
-def vanished_rows(today: Iterable[str], changes: Changes, store: Path = bc.STORE,
-                  first: date = FILES_FROM, last: date = LAST_DAY) -> pd.DataFrame:  # fmt: skip
-    """Daily rows, under the company's latest name, of every share that name-wise is not in `today`.
-    A name with any row whose ISIN is a fund's (INF) is left out altogether."""
+def vanished_rows(
+    today: Iterable[str], changes: Changes, store: Path = bc.STORE,
+    first: date = FILES_FROM, last: date = LAST_DAY,
+) -> tuple[pd.DataFrame, list[tuple[str, str, date]]]:  # fmt: skip
+    """Daily rows, under the company's latest name, of every share whose name is not in `today`, and
+    the renames the exchange's own list lacks: a missing name whose ISIN a listed name carries later
+    is that company's old symbol, not a loss. Funds (ISIN INF...) and rights entitlements, which
+    trade for a few days before a rights issue (security type 20), are left out."""
 
     known, olds, funds, parts = set(today), {old for old, _, _ in changes}, set(), []
+    seen: dict[str, dict[str, date]] = defaultdict(dict)  # ISIN -> each name -> its first day
     for path in sorted((store / "raw").glob("*/*.csv.gz")):
         day = date.fromisoformat(path.name[:10])
         if not first <= day <= last:
@@ -88,27 +101,63 @@ def vanished_rows(today: Iterable[str], changes: Changes, store: Path = bc.STORE
         rows = pd.read_csv(path, dtype={"symbol": str, "isin": str}, keep_default_na=False,
                            na_values=BLANK)  # fmt: skip
         rows["name"] = [bc.canonical(s, day, changes) if s in olds else s for s in rows["symbol"]]
-        funds |= set(rows.loc[rows["isin"].str.startswith("INF"), "name"])
+        fund, rights = rows["isin"].str.startswith("INF"), rows["isin"].str[7:9] == "20"
+        funds |= set(rows.loc[fund | rights, "name"])
+        for isin, name in zip(rows["isin"], rows["name"], strict=True):
+            if isin:
+                seen[isin].setdefault(name, day)
         parts.append(rows[~rows["name"].isin(known)].assign(day=pd.Timestamp(day)))
+    links = [
+        (old, new, names[new])
+        for names in seen.values() for old in names for new in names
+        if old not in known | funds and new in known and names[new] > names[old]
+    ]  # fmt: skip
     frame = pd.concat(parts, ignore_index=True)
-    return frame[~frame["name"].isin(funds)]
+    return frame[~frame["name"].isin(funds | {old for old, _, _ in links})], links
+
+
+def same_shares(listed: pd.DataFrame, added: pd.DataFrame, traded: pd.DataFrame) -> dict[str, str]:
+    """Added column -> the listed column that made the same daily moves (within 0.1 points) on 95%
+    or more of 20 or more shared days on which the added one moved: one share, renamed and given a
+    new ISIN at once. Moves, not prices: a split may be on file under one of the two names only."""
+
+    theirs, out = listed.pct_change(fill_method=None).to_numpy(float), {}
+    for code in added.columns:
+        own = added[code].where(traded[code]).pct_change(fill_method=None).to_numpy(float)
+        on = np.abs(own) > 0.001  # false on a day without trading; a still price proves nothing
+        shared = np.isfinite(theirs[on]).sum(axis=0)
+        equal = (np.abs(theirs[on] - own[on][:, None]) < 0.001).sum(axis=0)
+        share = np.where(shared >= 20, equal / np.maximum(shared, 1), 0.0)
+        if share.size and share.max() >= 0.95:
+            out[code] = str(listed.columns[int(share.argmax())])
+    return out
 
 
 def with_vanished(
     p: nl.Panels, rows: pd.DataFrame, actions: Mapping[str, Mapping[date, float]]
-) -> tuple[nl.Panels, dict[str, str], pd.DataFrame]:
+) -> tuple[nl.Panels, dict[str, str], dict[str, str], pd.DataFrame]:
     """The study's panels with a column for each vanished share that ever traded Rs 5 crore in a
-    day, the code of each by name, and the days each really traded."""
+    day; the code of each by name; the listed code of each name that is a listed share after all
+    (it gets no column); and the days each really traded."""
 
     busiest = rows.groupby("name")["turnover"].max()
     keep = set(busiest[busiest >= nl.MIN_TURNOVER].index)
     extra, info = ds.added_panels(rows, keep, pd.DatetimeIndex(p.close.index), actions)
+    traded = info["traded"].set_axis(p.close.index, axis=0)
+    same = same_shares(p.close, extra["close"], traded)
+    cut, gone = len(ds.PREFIX), [c for c in extra["close"].columns if c not in same]
     panels = {}
     for k in FIELDS:
-        added = extra[k].set_axis(p.close.index, axis=0)
+        added = extra[k][gone].set_axis(p.close.index, axis=0)
         panels[k] = pd.concat([getattr(p, k).reindex(columns=p.close.columns), added], axis=1)
-    codes = {c[len(ds.PREFIX):]: c for c in extra["close"].columns}
-    return nl.Panels(**panels), codes, info["traded"].set_axis(p.close.index, axis=0)
+    return (nl.Panels(**panels), {c[cut:]: c for c in gone},
+            {c[cut:]: listed for c, listed in same.items()}, traded[gone])  # fmt: skip
+
+
+def without(p: nl.Panels, codes: Iterable[str]) -> nl.Panels:
+    """The panels less these columns, so that a share read from the exchange's files stands once."""
+
+    return nl.Panels(**{k: getattr(p, k).drop(columns=list(codes)) for k in FIELDS})
 
 
 def renamed(rows: Iterable[Mapping[str, Any]], changes: Changes, day: str) -> list[dict[str, Any]]:
@@ -189,22 +238,23 @@ def main() -> None:
     calls = {"A": calls_of(p, codes, deals, stakes, figures)}
     if len(calls["A"]) != STUDY_CALLS:
         print(f"NOTE: A has {len(calls['A'])} calls, the study had {STUDY_CALLS}", flush=True)
+    rows, links = vanished_rows(set(codes) - set(CUT_SHORT), changes)
+    changes = sorted([*changes, *links], key=lambda c: c[2])
+    everything, gone, same, traded = with_vanished(
+        without(p, [codes[n] for n in CUT_SHORT]), rows,
+        ds.canonical_actions(bc.actions_from_db(), changes),
+    )  # fmt: skip
+    codes = {**same, **codes}
     deals = renamed(deals, changes, "day")
     stakes, figures = renamed(stakes, changes, "published"), renamed(figures, changes, "published")
     calls["B"] = calls_of(p, codes, deals, stakes, figures)
-
-    rows = vanished_rows(codes, changes)
-    everything, gone, traded = with_vanished(
-        p, rows, ds.canonical_actions(bc.actions_from_db(), changes)
-    )
     stakes += renamed(st.read_stakes(STAKES), changes, "published")
     figures += renamed(rr.read_figures(FIGURES), changes, "published")
-    calls["C"] = calls_of(everything, {**gone, **codes}, deals, stakes, figures)
+    calls["C"] = calls_of(everything, {**codes, **gone}, deals, stakes, figures)
 
-    seen = set(zip(calls["A"]["code"], calls["A"]["day"], strict=True))
-    new = calls["C"][[k not in seen for k in zip(calls["C"]["code"], calls["C"]["day"],
-                                                  strict=True)]]  # fmt: skip
-    names = {code: name for name, code in {**gone, **codes}.items()}
+    names = {code: name for name, code in (*codes.items(), *gone.items())}
+    a, c = (list(zip(calls[k]["code"].map(names), calls[k]["day"], strict=True)) for k in "AC")
+    new = calls["C"][[call not in set(a) for call in c]]
     sessions = list(p.close.index)
     stopped = [
         code in traded.columns and not traded[code].iat[sessions.index(day) + int(held) - 1]
@@ -213,7 +263,11 @@ def main() -> None:
     report = {
         "generated_at": datetime.now(IST).isoformat(), **judge(calls["C"]),
         "panels": {k: summary(c) for k, c in calls.items()},
-        "vanished_companies": len(gone), "calls_only_in_c": len(new),
+        "vanished_companies": len(gone) - len(CUT_SHORT), "read_from_the_exchange": CUT_SHORT,
+        "renames_found_by_isin": [f"{o} {n}" for o, n, _ in links],
+        "renames_found_by_moves": {o: names[c] for o, c in same.items()},
+        "a_calls_not_in_c": [f"{n} {d}" for n, d in a if (n, d) not in set(c)],
+        "calls_only_in_c": len(new),
         "only_in_c": summary(new), "sold_at_a_last_traded_close": int(sum(stopped)),
         "their_calls": [
             f"{names[c]} {d} {k} net {n:+.1%} lead {x:+.1%}" + (" (stopped trading)" if s else "")

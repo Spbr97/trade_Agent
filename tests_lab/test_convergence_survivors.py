@@ -28,13 +28,24 @@ def saved(store: Path, day: date, rows: list[tuple[str, str, str]]) -> None:
 
 
 def test_only_companies_missing_today_are_read_under_their_latest_name(tmp_path: Path):
-    listed = [("TODAY", "EQ", "INE1"), ("GONE", "BE", "INE2"), ("GOLD", "EQ", "INF3")]
+    listed = [("TODAY", "EQ", "INE1"), ("GONE", "BE", "INE2"), ("GOLD", "EQ", "INF3"),
+              ("TODAY-RE", "BE", "INE423A20016")]  # fmt: skip
     saved(tmp_path, date(2024, 1, 1), [("OLD", "EQ", "INE1"), ("BEFORE", "EQ", "INE2")])
     saved(tmp_path, date(2024, 1, 3), listed)
     saved(tmp_path, date(2027, 1, 4), listed)  # after the last day of the check
-    rows = vs.vanished_rows(["TODAY"], CHANGES, tmp_path)
-    assert rows["name"].tolist() == ["GONE", "GONE"]  # no renamed survivor, no fund
-    assert rows["symbol"].tolist() == ["BEFORE", "GONE"]
+    rows, links = vs.vanished_rows(["TODAY"], CHANGES, tmp_path)
+    assert rows["name"].tolist() == ["GONE", "GONE"]  # no renamed survivor, fund or entitlement
+    assert rows["symbol"].tolist() == ["BEFORE", "GONE"] and links == []
+
+
+def test_a_rename_the_exchange_never_listed_is_found_by_its_isin(tmp_path: Path):
+    saved(tmp_path, date(2024, 1, 1), [("RUCHI", "EQ", "INE9"), ("GONE", "EQ", "INE2")])
+    saved(tmp_path, date(2024, 1, 2), [("PATANJALI", "EQ", "INE9"), ("GONE", "EQ", "INE2")])
+    rows, links = vs.vanished_rows(["PATANJALI"], [], tmp_path)
+    assert links == [("RUCHI", "PATANJALI", date(2024, 1, 2))]
+    assert set(rows["name"]) == {"GONE"}
+    deal = [{"symbol": "RUCHI", "day": date(2024, 1, 1)}]
+    assert vs.renamed(deal, links, "day")[0]["symbol"] == "PATANJALI"
 
 
 def test_deals_and_filings_follow_the_company_to_its_latest_name():
@@ -73,9 +84,26 @@ def vanished() -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
+def test_a_listed_share_under_its_old_name_and_isin_is_not_counted_twice():
+    study = study_panels()
+    path = [100.0 * 1.01 ** (i // 2) for i in range(len(DAYS))]  # moves every second day
+    study = nl.Panels(study.open, study.high, study.close.assign(TODAY=path), study.volume)
+    old = vanished()
+    old = old[old["name"] == "TINY"].assign(name="OLDCO", symbol="OLDCO", turnover=1e8)
+    for k in ("open", "high", "low", "close"):  # a split on session 30 is on file for TODAY only
+        old[k] = [x * (1.2 if i < 30 else 1) for i, x in enumerate(path[: len(old)])]
+    p, codes, same, _ = vs.with_vanished(study, pd.concat([vanished(), old]), {})
+    assert same == {"OLDCO": "TODAY"} and set(codes) == {"GONE"}
+    assert len(p.close.columns) == 12
+    deals, stakes = evidence("OLDCO")
+    (call,) = vs.calls_of(p, {**codes, **same}, deals, stakes, []).to_dict("records")
+    assert call["code"] == "TODAY"
+
+
 def test_the_added_columns_line_up_and_carry_the_last_close():
-    p, codes, traded = vs.with_vanished(study_panels(), vanished(), {})
+    p, codes, same, traded = vs.with_vanished(study_panels(), vanished(), {})
     assert codes == {"GONE": ds.PREFIX + "GONE"}  # TINY never traded Rs 5 crore in a day
+    assert same == {}  # GONE matches TODAY on 50 of 71 days only
     for k in vs.FIELDS:
         assert list(getattr(p, k).columns) == list(p.close.columns)
         assert list(getattr(p, k).index) == DAYS
@@ -101,7 +129,7 @@ def evidence(symbol: str) -> tuple[list[Any], list[Any]]:
 
 
 def test_a_vanished_companys_call_is_sold_at_its_last_traded_close():
-    p, codes, _ = vs.with_vanished(study_panels(), vanished(), {})
+    p, codes, _, _ = vs.with_vanished(study_panels(), vanished(), {})
     deals, stakes = evidence("GONE")
     assert vs.calls_of(study_panels(), {"TODAY": "TODAY"}, deals, stakes, []).empty  # as the study
     (call,) = vs.calls_of(p, {**codes, "TODAY": "TODAY"}, deals, stakes, []).to_dict("records")
@@ -111,8 +139,24 @@ def test_a_vanished_companys_call_is_sold_at_its_last_traded_close():
     assert call["net"] - call["excess"] == pytest.approx(-0.10 / 12, abs=1e-9)
 
 
+def test_a_listed_share_the_store_holds_in_part_is_read_from_the_exchange_and_stands_once():
+    study = study_panels()
+    late = {k: getattr(study, k).copy() for k in vs.FIELDS}
+    for panel in late.values():
+        panel.loc[DAYS[:STOP], "TODAY"] = np.nan  # the store's bars start on session 70
+    held, (deals, stakes) = nl.Panels(**late), evidence("TODAY")
+    assert vs.calls_of(held, {"TODAY": "TODAY"}, deals, stakes, []).empty  # as the study
+    rows = vanished()
+    rows = rows[rows["name"] == "GONE"].assign(name="TODAY", symbol="TODAY")
+    p, codes, same, _ = vs.with_vanished(vs.without(held, ["TODAY"]), rows, {})
+    assert same == {} and codes == {"TODAY": ds.PREFIX + "TODAY"}
+    assert "TODAY" not in p.close.columns and len(p.close.columns) == 11
+    (call,) = vs.calls_of(p, {"TODAY": "TODAY", **codes}, deals, stakes, []).to_dict("records")
+    assert call["code"] == codes["TODAY"] and call["day"] == DAYS[BUY]
+
+
 def test_later_calls_belong_to_the_forward_trial():
-    p, codes, _ = vs.with_vanished(study_panels(), vanished(), {})
+    p, codes, _, _ = vs.with_vanished(study_panels(), vanished(), {})
     deals, stakes = evidence("GONE")
     assert vs.calls_of(p, codes, deals, stakes, [], before=DAYS[BUY]).empty
 
