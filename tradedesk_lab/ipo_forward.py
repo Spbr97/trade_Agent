@@ -14,6 +14,10 @@ as one unit; positive excess in both halves (split at the median listing date). 
 "collecting". At 30 or more and not all met: "failing", which can recover. About 25-30 such listings
 a year at the recent pace, so the first judgement is about a year away.
 
+SECOND SAMPLE (2026-12-25, ipo_second_sample.py): on the 77 such IPOs of 2006 to October 2016 the
+same rule lost 5.8% a call and 4.9% against the market. So the lead counts as zero in every profit
+estimate, and this trial, unchanged, is what can still bring it back.
+
     python scripts/ipo_forward.py
 """
 

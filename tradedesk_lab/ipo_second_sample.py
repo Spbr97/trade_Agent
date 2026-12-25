@@ -69,6 +69,24 @@ dropped, also before the run: letting the day's average price decide as well as 
 only at the close and stood 7.5% above the open in that band, so it could have added about three
 points with no edge at all.
 
+RESULT (2026-12-25, run once, on commit b769231): FAILED parts 2, 3 and 4.
+                               IPOs  net/call  won   lead over the market (week t)
+  the band, 10-30%               77    -5.8%   36%     -4.9% (t -1.64)
+  first half / second half    38/39    -8.4% / -3.3%   -7.6% / -2.5%
+  before the auction (2012)      65    -8.3%   31%     -7.8% (t -2.33)
+  since the auction              12    +7.9%   67%     +8.7% (t 1.83)
+  below the issue price          61    -6.4%   28%     -8.5% (t -2.62)
+  0-10%                         120    -8.8%   29%     -8.0% (t -2.45)
+  30% and over                   56    -3.8%   43%     -2.1% (t -0.74)
+Median -5.0% a call, profit 0.55 of loss, worst -63%, best +86%; paying 1% more, -6.7%. The entry
+price is not what fails it: at the printed open the lead is -2.4%. Nor is 2008 alone (12 IPOs,
+-24.3% a call): without it the band still loses 2.4%. A recount from the raw daily files with
+separate code agrees on every call to within 0.2 points.
+So the lead is no general fact about IPOs. The 12 listed under today's rules look like the first
+study's, which all were too, so it may belong to those rules; but 12 cannot show that, and this
+split was only to be reported. As fixed above: no proposal, and the lead counts as zero in every
+profit estimate until the forward trial decides.
+
     python -m tradedesk_lab.ipo_second_sample fetch    # the daily files, once
     python -m tradedesk_lab.ipo_second_sample run
 """

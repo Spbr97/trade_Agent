@@ -539,7 +539,8 @@ LAB_TRIALS = (
     ("Results short (paper prices: at real ones under half the gain is left)",
      "results_short/forward.json", "trades", "bar 150+ trades, 20+ days, t >= 2.5"),
     ("Convergence", "convergence/forward.json", "calls", "bar 30+ closed calls, t >= 2.0"),
-    ("IPO listing", "ipo_listing/forward.json", "calls", "bar 30+ closed calls, t >= 2.0"),
+    ("IPO listing (the rule lost money on 77 older IPOs)", "ipo_listing/forward.json", "calls",
+     "bar 30+ closed calls, t >= 2.0"),
 )  # fmt: skip
 
 
