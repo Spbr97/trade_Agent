@@ -3,56 +3,74 @@
 WHY (2026-12-25). ipo_listing.py found that a main-board IPO opening 10-30% over its issue price
 keeps rising for 20 sessions: +7.80% over the market, t 3.55, 101 IPOs of 2016-2026. That band was
 picked after looking at that history, so only other IPOs can confirm it. The forward trial
-(ipo_forward.py) sees about 24 a year: simulated from its own record, a lead that is real at full
-strength passes once within two years in about 6 of 10 cases, one of half the strength in about 2
-of 10. The exchange's daily files reach further back than that study did, so the same rule can be
-read today on every IPO it did not score.
+(ipo_forward.py) sees about 24 a year: simulated from its own record, its bar is met within three
+years in about 65% of cases if the lead is real at full strength, in 18% at half strength. NSE's
+daily files reach back to IPOs that study could not score, so the question can be put to them today.
 
 WHO IS ON THE OTHER SIDE. People who were allotted shares and sell at the open to keep a sure gain.
 WHY IT COULD FAIL. The band was the best of 20 looks, and nobody knows why the middle should do
 better than both ends.
 
-DATA. ipo_second_sample.csv, 379 main-board IPOs on NSE that ipo_listing.py did not score:
-  - September 2006 to December 2015: issue price and listing date from Chittorgarh's IPO pages 1 to
-    619; from 2016 on NSE's own list of past issues, the IPOs that study had to leave out (a later
-    split or bonus, no price history, or a first candle off the date);
-  - prices are raw prices from NSE's daily files, companies since delisted included. On a true first
-    day the exchange prints the issue price as the previous close, and it does so for all 379. Five
-    where it does not are left out: JHS Svendgaard, Empee Distilleries, Vaswani, AU Small Finance
-    Bank and Protean (on BSE a year earlier);
-  - matched by symbol, or by company name on the listing day for a dozen whose symbol has changed.
-    Also left out: Gremach (no rows in the files), CAMS (listed on BSE, only admitted to trade on
-    NSE), Reliance Home Finance (a demerger), Ola's partly paid shares, pages without a listing
-    date, and the IPOs of 10 October to 8 November 2026, whose first days that study had read.
-The list was built from issue prices and first-day rows only: 86 opened inside the band. No later
-price had been read when this was written.
+DATA. ipo_second_sample.csv, the 314 main-board IPOs listed on NSE from September 2006 to 13 October
+2016. The first study's prices could score nothing before 14 October 2016, so every IPO found is
+here, whatever became of it later. The ones it left out after that date are not used: most had a
+later split or bonus, companies split after their shares have risen, and simulated with no edge at
+all that alone adds 4.5 to 12 points to the first 20 sessions of those picked.
+  - Issue prices and dates come from Chittorgarh's IPO pages 1 to 619 and NSE's list of past issues.
+    On a first day the exchange prints the issue price as the previous close: it agrees for all but
+    Empee Distilleries (440 there, 400 on the page and in the news).
+  - Checked the other way round as well: every stock with Rs 5 crore of trading or more on its first
+    day in the files is in the list or is not an IPO (a demerger, a fund, a move from BSE).
+  - Left out: Gremach (no rows in the files), Tanla and Vaswani (their first day on NSE was not
+    their first day of trading; both far outside the band), MCX (listed on BSE only), and offers
+    that were withdrawn.
+  - Prices are raw prices from NSE's daily files, companies since delisted included.
+Only issue prices and first-day rows had been read when this was written: 77 are in the band.
 
-THE RULE (one rule, ipo_forward.py's). Buy at the listing open if it is 10% or more, and under 30%,
-over the issue price; sell at the 20th close. 0.05% slippage each way and today's delivery charges
-on Rs 10,000. One change, meant to make this harder: SEBI brought in the opening auction for listing
-days in January 2012. Before that the printed open was a single early trade that nobody could count
-on (Burnpur Cement 2008: open 15, the day's low, in a day that traded around 40), so there the buyer
-pays the listing day's average price, turnover over volume, instead of the open.
+THE RULE. Buy if the listing day opens 10% or more, and under 30%, over the issue price; sell at the
+20th close, the listing day's own close being the first. 0.05% slippage each way and today's
+delivery charges on Rs 10,000. The opening price decides, but the buyer pays a price that could be
+had once it is known:
+  - since 20 January 2012 a listing day opens with an auction: 1% over its price (the first trades
+    after it stood 0.86% higher on 19 IPOs, ipo_checks.py);
+  - before that the printed open was one early trade, and the rest of the day was often far from it
+    (Burnpur Cement 2008 opened at 15 and traded around 40): the listing day's average price,
+    turnover over volume, which is what buying through that day cost.
+Paid that way, the first study's own IPOs (107 by now) lead by +5.2% at 1% over the open, t 2.7, and
+by +4.1% at the day's average, t 2.3, both after charges.
 LEAD: the net return less the equal-weight liquid market (20-session turnover of Rs 5 crore or more,
-delisted stocks included) from the listing day's open to that close. Splits and bonuses before 2016
-are not on file; the usual ratios are recognised from the overnight gap.
+delisted stocks included, funds not) from the listing day's open to that close. Splits and bonuses
+before 2016 are not on file and only the usual ratios are recognised from the overnight gap. A stock
+that opens 22% or more below its last close in those 20 sessions is therefore left out of the market
+average: booked as losses, such gaps had lowered it by 0.23 points a window and flattered the lead.
 
 BAR (written 2026-12-25, before any return on these IPOs was computed). Passes only if all hold:
   1. at least 60 IPOs in the band;
-  2. mean net above zero, and still above zero for a buyer who pays 1% more than that;
+  2. mean net above zero, and still above zero for a buyer who pays another 1% more;
   3. mean lead above zero with t >= 2.0, one listing week as one unit (one rule, tested once);
   4. mean lead above zero in both halves, split at the median listing date.
-CONSEQUENCES. A pass means the finding has repeated on fresh IPOs: a proposal to the owner, never an
-order; the forward trial goes on as the running check. A fail takes this lead out of every profit
-estimate, and the forward trial runs on to its own bar. No other band, hold or entry is judged on
-these IPOs either way.
-Reported, not judged: the other bands, the same IPOs bought at the printed open or at the first
-close instead, each year (2008 is the stress year), the years before the opening auction, and the
-band without its five best.
+HOW MUCH IT CAN SAY. Drawn on the real listing dates, a worthless rule passes in 1% of cases, a lead
+as large as the first study's in 26-50%, one half that size in 7-13%. So a pass says a lot and a
+fail says little on its own. And 65 of the 77 listed before the opening auction: a pass shows that
+the finding was no accident of the first study's search, not that it holds under today's rules. The
+first study and the forward trial speak to those.
+CONSEQUENCES. Pass: a proposal to the owner, never an order, and every profit estimate for this lead
+uses the smaller of +5.2% and the mean lead found here. Fail: no proposal, and the lead counts as
+zero in every profit estimate until the forward trial decides; it is not disproved. Either way the
+forward trial runs on unchanged to its own bar, and no other band, hold or entry is judged on these
+IPOs. Reported, not judged: the other bands, each year (2008 is the stress year), the years before
+and since the auction, the band without its five best, and the lead at the printed open.
 
-    python -m tradedesk_lab.ipo_second_sample calls --period old    # both can run at once
-    python -m tradedesk_lab.ipo_second_sample calls --period new
-    python -m tradedesk_lab.ipo_second_sample judge
+AMENDED THE SAME DAY, before the run, after two rounds of independent review. The first version
+(commit dfd5d34) had the same rule and bar. Changed: IPOs whose later fate had put them on the list
+were dropped and eight missing ones added; weekend sessions, which the files had lacked; the market
+average without unrecorded splits and funds; the 1% after the auction; what a fail means. Tried and
+dropped, also before the run: letting the day's average price decide as well as pay. It is known
+only at the close and stood 7.5% above the open in that band, so it could have added about three
+points with no edge at all.
+
+    python -m tradedesk_lab.ipo_second_sample fetch    # the daily files, once
+    python -m tradedesk_lab.ipo_second_sample run
 """
 
 from __future__ import annotations
@@ -77,15 +95,22 @@ from tradedesk_lab.artifacts import OUTPUT
 
 LIST = Path(__file__).with_name("ipo_second_sample.csv")
 OUT_DIR = OUTPUT / "ipo_second_sample"
-OLD_STORE = OUTPUT / "bhavcopy_2006_2016"
-OLD_DAYS = (date(2006, 8, 1), date(2016, 10, 31))
-NEW_FROM = date(2016, 9, 14)  # first session of the newer files (bhavcopy.STORE)
+STORE = OUTPUT / "bhavcopy_2006_2016"
+STORE_DAYS = (date(2006, 8, 1), date(2016, 11, 15))
+SPECIAL_DAYS = tuple(  # weekend sessions for shares (on 11 November 2012 only gold funds traded)
+    date.fromisoformat(d)
+    for d in ("2006-10-21", "2009-10-17", "2010-02-06", "2012-01-07", "2012-03-03", "2012-04-28",
+              "2012-09-08", "2013-05-11", "2013-11-03", "2014-03-22", "2015-02-28", "2016-10-30")
+)  # fmt: skip
+FIRST_STUDY_FROM = date(2016, 10, 14)
 AUCTION_FROM = date(2012, 1, 20)  # SEBI's circular on listing-day call auctions
 
 LOW, HIGH = 0.10, 0.30
 HOLD = 20
 SLIPPAGE = 0.0005
+AFTER_AUCTION = 0.01  # what a buyer pays over the auction's price
 WORSE_ENTRY = 0.01
+TORN = 0.78  # no daily band is wider than 20%: a lower open is a split or bonus, or a collapse
 MIN_IPOS, MIN_T, BEST = 60, 2.0, 5
 BANDS = (("below the issue price", -math.inf, 0.0), ("0-10%", 0.0, LOW), ("10-30%", LOW, HIGH),
          ("30% and over", HIGH, math.inf))  # fmt: skip
@@ -106,6 +131,7 @@ class Prices(NamedTuple):
     open: pd.DataFrame
     close: pd.DataFrame
     turnover: pd.DataFrame  # mean of the 20 sessions before each day
+    traded: pd.DataFrame  # False where the close is carried forward from an earlier day
     raw_open: Mapping[str, float]
     raw_average: Mapping[str, float]  # the listing day's turnover over its volume
 
@@ -119,11 +145,17 @@ def read_list(path: Path = LIST) -> list[Ipo]:
         ]  # fmt: skip
 
 
-def market_move(p: Prices, entry: int, out: int) -> float:
-    """The average stock that was liquid before `entry`, from that open to that close."""
+def market_move(p: Prices, entry: int, out: int) -> tuple[float, int]:
+    """The average stock that was liquid before `entry`, from that open to that close, and how many
+    liquid stocks were left out for a TORN overnight fall in between."""
 
     move = p.close.iloc[out] / p.open.iloc[entry] - 1
-    return float(move[(p.turnover.iloc[entry] >= nl.MIN_TURNOVER) & move.notna()].mean())
+    liquid = (p.turnover.iloc[entry] >= nl.MIN_TURNOVER) & move.notna()
+    overnight = p.open.iloc[entry + 1 : out + 1].to_numpy() / p.close.iloc[entry:out].to_numpy()
+    torn = pd.Series((overnight < TORN).any(axis=0), index=move.index)
+    if not (liquid & ~torn).any():
+        raise ValueError(f"no market average on {p.days[entry]}")
+    return float(move[liquid & ~torn].mean()), int((liquid & torn).sum())
 
 
 def outcome(
@@ -135,59 +167,64 @@ def outcome(
         return None
     entry = p.days.index(ipo.listed)
     out = entry + HOLD - 1
-    raw, opening = p.raw_open.get(name, math.nan), float(p.open[name].iloc[entry])
-    average = p.raw_average.get(name, math.nan)
-    if out >= len(p.days) or not (raw > 0 and opening > 0 and average > 0):  # NaN fails too
+    opened, average = p.raw_open.get(name, math.nan), p.raw_average.get(name, math.nan)
+    if out >= len(p.days) or not (opened > 0 and average > 0):  # NaN fails too
         return None
-    first, last = float(p.close[name].iloc[entry]), float(p.close[name].iloc[out])
-    scale = raw / opening  # charges are on the prices of the day
-    start = opening if ipo.listed >= AUCTION_FROM else average / scale
+    scale = opened / float(p.open[name].iloc[entry])  # undoes later splits: that day's rupees
+    last = float(p.close[name].iloc[out]) * scale
 
     def net(price: float) -> float:
-        paid, got = price * (1 + SLIPPAGE), last * (1 - SLIPPAGE)
-        return got / paid - 1 - cost(paid * scale, got * scale)
+        spent, got = price * (1 + SLIPPAGE), last * (1 - SLIPPAGE)
+        return got / spent - 1 - cost(spent, got)
 
-    market = market_move(p, entry, out)
+    paid = opened * (1 + AFTER_AUCTION) if ipo.listed >= AUCTION_FROM else average
+    market, left_out = market_move(p, entry, out)
     return {
-        "company": ipo.company, "symbol": ipo.symbol, "day": ipo.listed, "source": ipo.source,
-        "gain": raw / ipo.issue - 1, "net": net(start), "excess": net(start) - market,
-        "market": market, "net_worse_entry": net(start * (1 + WORSE_ENTRY)),
-        "net_from_printed_open": net(opening), "net_from_first_close": net(first),
+        "company": ipo.company, "symbol": ipo.symbol, "day": ipo.listed,
+        "gain": round(opened / ipo.issue - 1, 9),  # 52.80 on an issue at 48 is 10%, not 9.99...%
+        "net": net(paid), "net_worse_entry": net(paid * (1 + WORSE_ENTRY)),
+        "market": market, "excess": net(paid) - market,
+        "excess_printed_open": net(opened) - market,
+        "market_left_out": left_out, "stale_exit": not bool(p.traded[name].iloc[out]),
     }  # fmt: skip
 
 
-def in_band(calls: Sequence[Mapping[str, Any]], low: float, high: float) -> list[Mapping[str, Any]]:
+def in_band(
+    calls: Sequence[Mapping[str, Any]], low: float = LOW, high: float = HIGH
+) -> list[Mapping[str, Any]]:
     return [c for c in calls if low <= c["gain"] < high]
 
 
-def summary(calls: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
-    if not calls:
+def summary(rows: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
+    if not rows:
         return {"ipos": 0}
-    frame = pd.DataFrame(calls)
+    frame = pd.DataFrame(rows)
     lead, t, weeks = nl.week_t(frame)
+    at_open, t_open, _ = nl.week_t(frame.assign(excess=frame["excess_printed_open"]))
     nets = sorted(frame["net"])
     return {
         "ipos": len(frame), "win_rate": float((frame["net"] > 0).mean()),
         "mean_net": float(np.mean(nets)), "median_net": float(np.median(nets)),
         "mean_net_worse_entry": float(frame["net_worse_entry"].mean()),
-        "mean_net_from_printed_open": float(frame["net_from_printed_open"].mean()),
-        "mean_net_from_first_close": float(frame["net_from_first_close"].mean()),
         "mean_net_without_best_five": float(np.mean(nets[:-BEST])) if len(nets) > BEST else None,
         "mean_market": float(frame["market"].mean()), "mean_lead": lead, "t_lead": t,
-        "weeks": weeks, "profit_to_loss": sum(n for n in nets if n > 0)
+        "weeks": weeks, "mean_lead_at_printed_open": at_open, "t_at_printed_open": t_open,
+        "profit_to_loss": sum(n for n in nets if n > 0)
         / max(1e-9, -sum(n for n in nets if n < 0)), "worst": nets[0], "best": nets[-1],
+        "stale_exits": int(frame["stale_exit"].sum()),
+        "mean_market_left_out": float(frame["market_left_out"].mean()),
     }  # fmt: skip
 
 
-def halves(calls: Sequence[Mapping[str, Any]]) -> tuple[dict[str, Any], dict[str, Any]]:
-    days = sorted(c["day"] for c in calls)
+def halves(rows: Sequence[Mapping[str, Any]]) -> tuple[dict[str, Any], dict[str, Any]]:
+    days = sorted(r["day"] for r in rows)
     middle = days[len(days) // 2]
-    return (summary([c for c in calls if c["day"] < middle]),
-            summary([c for c in calls if c["day"] >= middle]))  # fmt: skip
+    return (summary([r for r in rows if r["day"] < middle]),
+            summary([r for r in rows if r["day"] >= middle]))  # fmt: skip
 
 
 def judge(calls: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
-    band = in_band(calls, LOW, HIGH)
+    band = in_band(calls)
     if not band:
         return {"passed": False, "parts": {}, "band": {"ipos": 0}}
     whole, (first, second) = summary(band), halves(band)
@@ -201,20 +238,38 @@ def judge(calls: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
             "second_half": second}  # fmt: skip
 
 
-def load(store: Path, ipos: Sequence[Ipo]) -> tuple[Prices, dict[Ipo, str]]:
+def wanted_days() -> list[date]:
+    span = (STORE_DAYS[1] - STORE_DAYS[0]).days + 1
+    days = (STORE_DAYS[0] + timedelta(days=i) for i in range(span))
+    return [d for d in days if d.weekday() < 5 or d in SPECIAL_DAYS]
+
+
+def holes() -> list[str]:
+    """Days neither saved nor known to have no file: each would sell some IPO a session late."""
+
+    none = set((STORE / "missing.txt").read_text(encoding="utf-8").split())
+    unsaved = [d.isoformat() for d in wanted_days() if not bc.day_path(d, STORE).exists()]
+    return [d for d in unsaved if d not in none]
+
+
+def load(ipos: Sequence[Ipo]) -> tuple[Prices, dict[Ipo, str]]:
     """Panels of every stock that was ever liquid plus the IPOs, and each IPO's name in them."""
 
     changes = bc.read_changes(bc.STORE / "symbolchange.csv")
     names = {ipo: bc.canonical(ipo.symbol, ipo.listed, changes) for ipo in ipos}
-    rows = bc.read_rows(store)
+    if len(set(names.values())) != len(ipos):
+        raise ValueError("two IPOs share one name in the files")
+    rows = bc.read_rows(STORE)
     rows["name"] = ds.canonical_names(rows, changes)
     index = pd.DatetimeIndex(sorted(rows["day"].unique()))
+    funds = set(rows.loc[rows["isin"].fillna("").str.startswith("INF"), "name"])
     busiest = rows.groupby("name")["turnover"].max()  # never this busy in a day: never liquid
-    keep = set(busiest[busiest >= nl.MIN_TURNOVER].index) | set(names.values())
+    keep = (set(busiest[busiest >= nl.MIN_TURNOVER].index) - funds) | set(names.values())
     actions = ds.canonical_actions(bc.actions_from_db(), changes)
-    panels, _ = ds.added_panels(rows, keep, index, actions)
-    cut = len(ds.PREFIX)
-    wide = {k: panels[k].rename(columns=lambda c: c[cut:]) for k in ("open", "close", "volume")}
+    panels, info = ds.added_panels(rows, keep, index, actions)
+    panels["traded"], cut = info["traded"], len(ds.PREFIX)
+    kinds = ("open", "close", "volume", "traded")
+    wide = {k: panels[k].rename(columns=lambda c: c[cut:]) for k in kinds}
     listed = {(name, ipo.listed) for ipo, name in names.items()}
     raw = bc.one_row_a_day(rows[rows["name"].isin(set(names.values()))])
     first = [
@@ -224,72 +279,48 @@ def load(store: Path, ipos: Sequence[Ipo]) -> tuple[Prices, dict[Ipo, str]]:
     raw_open = {r.name_: float(r.open) for r in first}
     raw_average = {r.name_: float(r.turnover / r.volume) for r in first if r.volume > 0}
     turnover = (wide["close"] * wide["volume"]).rolling(20).mean().shift(1)
-    days = [d.date() for d in index]
-    prices = Prices(days, wide["open"], wide["close"], turnover, raw_open, raw_average)
+    prices = Prices([d.date() for d in index], wide["open"], wide["close"], turnover,
+                    wide["traded"], raw_open, raw_average)  # fmt: skip
     return prices, names
 
 
-def make_calls(period: str) -> list[dict[str, Any]]:
-    """Every IPO of one period, whatever its opening gain; the band is judged later."""
-
-    ipos = [i for i in read_list() if (i.listed < NEW_FROM) == (period == "old")]
-    prices, names = load(OLD_STORE if period == "old" else bc.STORE, ipos)
-    cost = nl.cost_function()
-    calls, missing = [], []
-    for ipo in ipos:
-        call = outcome(ipo, names[ipo], prices, cost)
-        if call is None:
-            missing.append(f"{ipo.company} {ipo.listed}")
-        else:
-            calls.append(call)
-    print(f"{period}: {len(ipos)} IPOs, {len(calls)} with a 20th close, without: {missing}")
-    return calls
-
-
-def _by_year(calls: Sequence[Mapping[str, Any]]) -> dict[str, dict[str, Any]]:
-    years = sorted({c["day"].year for c in calls})
-    return {str(y): summary([c for c in calls if c["day"].year == y]) for y in years}
-
-
-def _path(period: str) -> Path:
-    return OUT_DIR / f"calls_{period}.json"
+def report(calls: Sequence[Mapping[str, Any]], missing: Sequence[str]) -> dict[str, Any]:
+    band = in_band(calls)
+    years = sorted({r["day"].year for r in band})
+    return {
+        "generated_at": datetime.now(IST).isoformat(), **judge(calls),
+        "bands": {name: summary(in_band(calls, low, high)) for name, low, high in BANDS},
+        "by_year": {str(y): summary([r for r in band if r["day"].year == y]) for y in years},
+        "before_the_auction": summary([r for r in band if r["day"] < AUCTION_FROM]),
+        "since_the_auction": summary([r for r in band if r["day"] >= AUCTION_FROM]),
+        "ipos": len(calls), "without_a_20th_close": list(missing),
+        "ipos_in_band": [
+            f"{r['company']} {r['day']} opened {r['gain']:+.0%} net {r['net']:+.1%}"
+            for r in sorted(band, key=lambda r: r["day"])
+        ],
+    }  # fmt: skip
 
 
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
-    parser.add_argument("command", choices=("fetch", "calls", "judge"))
-    parser.add_argument("--period", choices=("old", "new"), default="old")
+    parser.add_argument("command", choices=("fetch", "run"))
     args = parser.parse_args(argv)
-    OUT_DIR.mkdir(parents=True, exist_ok=True)
     if args.command == "fetch":
-        span = (OLD_DAYS[1] - OLD_DAYS[0]).days + 1
-        days = [OLD_DAYS[0] + timedelta(days=i) for i in range(span)]
-        print(bc.fetch([d for d in days if d.weekday() < 5], store=OLD_STORE))
+        print(bc.fetch(wanted_days(), store=STORE))
         return
-    if args.command == "calls":
-        text = json.dumps(make_calls(args.period), default=str, indent=0)
-        _path(args.period).write_text(text, encoding="utf-8")
-        return
-    calls = [
-        {**c, "day": date.fromisoformat(c["day"])}
-        for period in ("old", "new")
-        for c in json.loads(_path(period).read_text(encoding="utf-8"))
-    ]
-    band = in_band(calls, LOW, HIGH)
-    report = {
-        "generated_at": datetime.now(IST).isoformat(), **judge(calls),
-        "bands": {name: summary(in_band(calls, low, high)) for name, low, high in BANDS},
-        "all": summary(calls), "by_year": _by_year(band),
-        "before_the_auction": summary([c for c in band if c["day"] < AUCTION_FROM]),
-        "with_the_auction": summary([c for c in band if c["day"] >= AUCTION_FROM]),
-        "ipos_in_band": [
-            f"{c['company']} {c['day']} open {c['gain']:+.0%} net {c['net']:+.1%}"
-            for c in sorted(band, key=lambda c: c["day"])
-        ],
-    }  # fmt: skip
-    text = json.dumps(report, indent=1, default=str)
-    (OUT_DIR / "report.json").write_text(text, encoding="utf-8")
-    print(text)
+    if missing := holes():
+        raise SystemExit(f"fetch again, no file for {missing}")
+    ipos = read_list()
+    prices, names = load(ipos)
+    cost = nl.cost_function()
+    results = {ipo: outcome(ipo, names[ipo], prices, cost) for ipo in ipos}
+    calls = [r for r in results.values() if r]
+    found = report(calls, [f"{i.company} {i.listed}" for i, r in results.items() if not r])
+    OUT_DIR.mkdir(parents=True, exist_ok=True)
+    for name, content in (("calls", calls), ("report", found)):
+        text = json.dumps(content, indent=1, default=str)
+        (OUT_DIR / f"{name}.json").write_text(text, encoding="utf-8")
+    print(json.dumps(found, indent=1, default=str))
 
 
 if __name__ == "__main__":

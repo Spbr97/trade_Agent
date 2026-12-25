@@ -6,6 +6,7 @@ HOV Services,HOVS,2006-09-27,200,chittorgarh 6
 Gwalior Chemical Industries,GWALCHEM,2006-10-04,81,chittorgarh 8
 Fiem Industries,FIEMIND,2006-10-19,137,chittorgarh 10
 Hanung Toys & Textiles,HANUNG,2006-10-20,95,chittorgarh 14
+JHS Svendgaard Laboratories,JHS,2006-10-21,58,chittorgarh 13
 Development Credit Bank,DCB,2006-10-27,26,chittorgarh 17
 Global Vectra Helicorp,GLOBALVECT,2006-10-27,185,chittorgarh 16
 Accel Frontline,AFL,2006-10-30,75,chittorgarh 15
@@ -51,7 +52,7 @@ Raj Television Network,RAJTV,2007-03-16,257,chittorgarh 65
 AMD Metplast,AMDMET,2007-03-19,75,chittorgarh 64
 Abhishek Mills,AML,2007-03-19,100,chittorgarh 66
 Astral Poly Technik,ASTRAL,2007-03-20,115,chittorgarh 62
-Orbit,ORBITCORP,2007-04-12,110,chittorgarh 72
+Orbit Corporation,ORBITCORP,2007-04-12,110,chittorgarh 72
 ICRA,ICRA,2007-04-13,330,chittorgarh 71
 Advanta India,ADVANTA,2007-04-19,640,chittorgarh 73
 Fortis Healthcare,FORTIS,2007-05-09,108,chittorgarh 76
@@ -98,6 +99,7 @@ Maytas Infra,MAYTASINFR,2007-10-25,370,chittorgarh 127
 Religare Enterprises,RELIGARE,2007-11-21,185,chittorgarh 131
 Varun Industries,VARUN,2007-11-22,60,chittorgarh 133
 Barak Valley Cements,BVCL,2007-11-23,42,chittorgarh 134
+Empee Distilleries,EDL,2007-11-26,400,chittorgarh 135
 Mundra Port & Special Economic Zone,MUNDRAPORT,2007-11-27,440,chittorgarh 132
 Edelweiss Capital,EDELWEISS,2007-12-12,825,chittorgarh 136
 Renaissance Jewellery,RJL,2007-12-12,150,chittorgarh 138
@@ -109,6 +111,7 @@ Brigade Enterprises,BRIGADE,2007-12-31,390,chittorgarh 145
 eClerx Services,ECLERX,2007-12-31,315,chittorgarh 143
 BGR Energy Systems,BGRENERGY,2008-01-03,480,chittorgarh 142
 Burnpur Cement,BURNPUR,2008-01-03,12,chittorgarh 141
+Manaksia,MANAKSIA,2008-01-08,160,chittorgarh 148
 Aries Agro,ARIES,2008-01-11,130,chittorgarh 146
 Precision Pipes & Profiles,PPAP,2008-01-11,150,chittorgarh 149
 Future Capital Holdings,FCH,2008-02-01,765,chittorgarh 151
@@ -159,7 +162,7 @@ Astec LifeSciences,ASTEC,2009-11-25,82,chittorgarh 208
 Cox & Kings (India),COX&KINGS,2009-12-11,330,chittorgarh 209
 JSW Energy,JSWENERGY,2010-01-04,100,chittorgarh 211
 Godrej Properties,GODREJPROP,2010-01-05,490,chittorgarh 212
-D B,DBCORP,2010-01-06,212,chittorgarh 213
+D B Corp,DBCORP,2010-01-06,212,chittorgarh 213
 MBL Infrastructures,MBLINFRA,2010-01-11,180,chittorgarh 210
 Infinite Computer Solutions India,INFINITE,2010-02-03,165,chittorgarh 214
 Jubilant Foodworks,JUBLFOOD,2010-02-08,145,chittorgarh 218
@@ -178,6 +181,7 @@ IL&FS Transportation Networks,ILFSTRANS,2010-03-30,258,chittorgarh 233
 Pradip Overseas,PRADIP,2010-04-05,110,chittorgarh 232
 Persistent Systems,PERSISTENT,2010-04-06,310,chittorgarh 234
 Shree Ganesh Jewellery House,SGJHL,2010-04-09,260,chittorgarh 235
+IntraSoft Technologies,ISFT,2010-04-12,145,chittorgarh 236
 Goenka Diamond & Jewels,GOENKA,2010-04-16,135,chittorgarh 237
 Talwalkars Better value Fitness,TALWALKARS,2010-05-10,128,chittorgarh 238
 Nitesh Estates,NITESHEST,2010-05-13,54,chittorgarh 240
@@ -190,7 +194,7 @@ Technofab Engineering,TECHNOFAB,2010-07-16,240,chittorgarh 248
 Hindustan Media Ventures,HMVL,2010-07-21,166,chittorgarh 250
 Aster Silicates,ASTERSILI,2010-07-28,118,chittorgarh 249
 SKS Microfinance,SKSMICRO,2010-08-16,985,chittorgarh 253
-Bajaj,BAJAJCORP,2010-08-18,660,chittorgarh 254
+Bajaj Corp,BAJAJCORP,2010-08-18,660,chittorgarh 254
 Prakash Steelage,PRAKASHSTL,2010-08-25,110,chittorgarh 255
 Gujarat Pipavav Port,GPPL,2010-09-09,46,chittorgarh 256
 Indosolar,INDOSOLAR,2010-09-29,29,chittorgarh 260
@@ -277,16 +281,17 @@ PNC Infratech,PNCINFRA,2015-05-26,378,chittorgarh 469
 Manpasand Beverages,MANPASAND,2015-07-09,320,chittorgarh 472
 Syngene International,SYNGENE,2015-08-11,250,chittorgarh 481
 Power Mech Projects,POWERMECH,2015-08-26,640,chittorgarh 486
-Navkar,NAVKARCORP,2015-09-09,155,chittorgarh 488
+Navkar Corporation,NAVKARCORP,2015-09-09,155,chittorgarh 488
 Pennar Engineered Building Systems,PENPEBS,2015-09-10,178,chittorgarh 490
 Shree Pushkar Chemicals & Fertilisers,SHREEPUSHK,2015-09-10,65,chittorgarh 493
 Sadbhav Infrastructure Project,SADBHIN,2015-09-16,103,chittorgarh 494
 Prabhat Dairy,PRABHAT,2015-09-21,115,chittorgarh 491
 Coffee Day Enterprises,COFFEEDAY,2015-11-02,328,chittorgarh 507
 InterGlobe Aviation,INDIGO,2015-11-10,765,chittorgarh 492
-S H Kelkar &,SHK,2015-11-16,180,chittorgarh 508
+S H Kelkar and Company,SHK,2015-11-16,180,chittorgarh 508
 Alkem Laboratories,ALKEM,2015-12-23,1050,chittorgarh 512
 Dr.Lal PathLabs,LALPATHLAB,2015-12-23,550,chittorgarh 511
+Narayana Hrudayalaya,NH,2016-01-06,250,chittorgarh 513
 Precision Camshafts Limited,PRECAM,2016-02-08,186,nse
 TeamLease Services Limited,TEAMLEASE,2016-02-12,850,nse
 Quick Heal Technologies Limited,QUICKHEAL,2016-02-18,321,nse
@@ -304,77 +309,7 @@ Advanced Enzyme Technologies Limited,ADVENZYMES,2016-08-01,896,nse
 Dilip Buildcon Limited,DBL,2016-08-11,219,nse
 S.P. Apparels Limited,SPAL,2016-08-12,268,nse
 RBL Bank Limited,RBLBANK,2016-08-31,225,nse
+L&T Technology Services,LTTS,2016-09-23,860,chittorgarh 573
 GNA Axles Limited,GNA,2016-09-26,207,nse
-Varun Beverages Limited,VBL,2016-11-08,445,nse
-Sheela Foam Limited,SFL,2016-12-09,730,nse
-Laurus Labs Limited,LAURUSLABS,2016-12-19,428,nse
-BSE Limited,BSE,2017-02-03,806,nse
-CL Educate Limited,CLEDUCATE,2017-03-31,502,nse
-Central Depository Services (India) Limited,CDSL,2017-06-30,149,nse
-Salasar Techno Engineering Limited,SALASAR,2017-07-25,108,nse
-Security and Intelligence Services (India) Limited,SIS,2017-08-10,815,nse
-Cochin Shipyard Limited,COCHINSHIP,2017-08-11,432,nse
-Dixon Technologies (India) Limited,DIXON,2017-09-18,1766,nse
-MAS Financial Services Limited,MASFIN,2017-10-18,459,nse
-Indian Energy Exchange Limited,IEX,2017-10-23,1650,nse
-General Insurance Corporation Of India,GICRE,2017-10-25,912,nse
-Reliance Nippon Life Asset Management Limited,RNAM,2017-11-06,252,nse
-The New India Assurance Company Limited,NIACL,2017-11-13,800,nse
-Shalby Limited,SHALBY,2017-12-15,248,nse
-Future Supply Chain Solutions Limited,FSC,2017-12-18,664,nse
-Astron Paper & Board Mills Limited,ASTRON,2017-12-29,50,nse
-Apollo Micro Systems Limited,APOLLO,2018-01-22,275,nse
-Newgen Software Technologies Limited,NEWGEN,2018-01-29,245,nse
-Bharat Dynamics Limited,BDL,2018-03-23,428,nse
-Hindustan Aeronautics Limited,HAL,2018-03-28,1215,nse
-Karda Constructions Limited,KARDA,2018-04-02,180,nse
-RITES Limited,RITES,2018-07-02,185,nse
-TCNS Clothing Co. Limited,TCNSBRANDS,2018-07-30,716,nse
-HDFC Asset Management Company Limited,HDFCAMC,2018-08-06,1100,nse
-Ircon International Limited,IRCON,2018-09-28,475,nse
-Metropolis Healthcare Limited,METROPOLIS,2019-04-15,880,nse
-IndiaMART InterMESH Limited,INDIAMART,2019-07-04,973,nse
-Affle India Limited,AFFLE,2019-08-08,745,nse
-Indian Railway Catering and Tourism Corporation Limited,IRCTC,2019-10-14,320,nse
-Vishwaraj Sugar Industries Limited,VISHWARAJ,2019-10-15,60,nse
-Angel Broking Limited,ANGELBRKG,2020-10-05,306,nse
-Mazagon Dock Shipbuilders Limited,MAZDOCK,2020-10-12,145,nse
-Likhitha Infrastructure Limited,LIKHITHA,2020-10-15,120,nse
-Burger King India Limited,BURGERKING,2020-12-14,60,nse
-Mrs. Bectors Food Specialities Limited,BECTORFOOD,2020-12-24,288,nse
-Nureca Limited,NURECA,2021-02-25,400,nse
-Easy Trip Planners Limited,EASEMYTRIP,2021-03-19,187,nse
-Nazara Technologies Limited,NAZARA,2021-03-30,1101,nse
-Barbeque-Nation Hospitality Limited,BARBEQUE,2021-04-07,500,nse
-Macrotech Developers Limited,LODHA,2021-04-19,486,nse
-Krishna Institute of Medical Sciences Limited,KIMS,2021-06-28,825,nse
-Zomato Limited,ZOMATO,2021-07-23,76,nse
-Glenmark Life Sciences Limited,GLS,2021-08-06,720,nse
-Rolex Rings Limited,ROLEXRINGS,2021-08-09,900,nse
-Exxaro Tiles Limited,EXXARO,2021-08-16,120,nse
-Ami Organics Limited,AMIORG,2021-09-14,610,nse
-Paras Defence and Space Technologies Limited,PARAS,2021-10-01,175,nse
-FSN Ecommerce Ventures Limited,NYKAA,2021-11-10,1125,nse
-Sigachi Industries Limited,SIGACHI,2021-11-15,163,nse
-Sapphire Foods India Limited,SAPPHIRE,2021-11-18,1180,nse
-Anand Rathi Wealth Limited,ANANDRATHI,2021-12-14,550,nse
-HP Adhesives Limited,HPAL,2021-12-27,274,nse
-AGS Transact Technologies Limited,AGSTRA,2022-01-31,175,nse
-Life Insurance Corporation of India,LICI,2022-05-17,949,nse
-Abans Holdings Limited,AHL,2022-12-23,270,nse
-Sah Polymers Limited,SAH,2023-01-12,65,nse
-HMA Agro Industries Limited,HMAAGRO,2023-07-04,585,nse
-Senco Gold Limited,SENCO,2023-07-14,317,nse
-Jupiter Life Line Hospitals Limited,JLHL,2023-09-18,735,nse
-Motisons Jewellers Limited,MOTISONS,2023-12-26,55,nse
-Orient Technologies Limited,ORIENTTECH,2024-08-28,206,nse
-Deepak Builders & Engineers India Limited,DBEIL,2024-10-28,203,nse
-Standard Glass Lining Technology Limited,SGLTL,2025-01-13,140,nse
-Hexaware Technologies Limited,HEXT,2025-02-19,708,nse
-Arisinfra Solutions Limited,ARISINFRA,2025-06-25,222,nse
-Anlon Healthcare Limited,AHCL,2025-09-03,91,nse
-Saatvik Green Energy Limited,SAATVIKGL,2025-09-26,465,nse
-Amir Chand Jagdish Kumar (Exports) Limited,AMIRCHAND,2026-04-02,212,nse
-Waterways Leisure Tourism Limited,CORDELIA,2026-07-01,808,nse
-Leap India Limited,LEAPIND,2026-08-14,159,nse
-Jindal Supreme (India) Limited,JSIPL,2026-09-23,93,nse
+ICICI Prudential Life Insurance,ICICIPRULI,2016-09-29,334,chittorgarh 571
+HPL Electric & Power,HPL,2016-10-04,202,chittorgarh 579
