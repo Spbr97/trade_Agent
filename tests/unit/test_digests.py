@@ -372,3 +372,17 @@ def test_a_trial_is_a_proposal_only_once_it_has_passed() -> None:
     assert slipped.endswith("its record has since slipped below the bar")
     assert "finished" in state({"status": "passed", "repeat": {"status": "did not repeat"}})
     assert "a proposal for you, not an order" in state({"repeat": {"status": "confirmed"}})
+
+
+def test_convergence_is_told_once_though_the_board_shows_it_too(tmp_path: Path) -> None:
+    board = tmp_path / digests.REPORTS / "money_board.json"
+    board.parent.mkdir(parents=True)
+    rows = [{"name": "Convergence", "rupees": 120.0,
+             "verdict": "Too early: 0 of 30 paper calls closed"}]  # fmt: skip
+    board.write_text(json.dumps({"rows": rows}), encoding="utf-8")
+    trial = tmp_path / digests.LAB / "convergence/forward.json"
+    trial.parent.mkdir(parents=True)
+    trial.write_text(json.dumps({"status": "collecting", "open": 4}), encoding="utf-8")
+    lines = digests.trial_progress_lines(date(2026, 12, 26), root=tmp_path)
+    (told,) = [x for x in lines if "Convergence" in x]
+    assert told == "  Convergence: 0 closed, 4 open (bar 30+ closed calls, t >= 2.0) - collecting"

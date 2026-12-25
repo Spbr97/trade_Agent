@@ -33,6 +33,10 @@ orders (2026-11-18) it always ends ahead of the Nifty but passes its full bar in
 The protected straddles (bought options cap each session's loss) are a forward paper trial from
 2026-11-11, read from tradedesk_lab/hedged_straddle.py's ledger.
 
+"Convergence" (2026-12-25) is its forward trial's calls as the same kind of book: ten Rs 10,000
+slots, each call held 60 sessions. The trial's own report judges it
+(tradedesk_lab/convergence_forward.py); this only counts the rupees.
+
     python scripts/money_board.py
 """
 
@@ -74,6 +78,11 @@ HEDGED = {
     "hedged_40": "Protected straddle, 40% stop",
     "hedged_hold": "Protected straddle, no stop",
 }
+
+
+CONVERGENCE_LEDGER = Path("data/m14_m18/convergence/forward.jsonl")
+CONVERGENCE_REPORT = Path("data/m14_m18/convergence/forward.json")
+CONVERGENCE_CALLS_NEEDED = 30
 
 
 def nifty_move(nifty: pd.Series | None, start: date, end: date) -> float | None:
@@ -137,6 +146,56 @@ def drift_book(
         "results": results,
         "start": str(taken[0]["entry_on"]) if taken else None,
     }
+
+
+def convergence_row(
+    ledger: Iterable[Mapping[str, Any]],
+    report: Mapping[str, Any],
+    latest: Mapping[str, float],
+    nifty: pd.Series | None,
+    as_of: date,
+) -> dict[str, Any] | None:
+    """The convergence trial's paper calls as a Rs 1 lakh book, or None before its first call."""
+
+    slot = CAPITAL / SLOTS
+    calls: dict[str, dict[str, Any]] = {}
+    for row in ledger:
+        if row.get("event") == "call":
+            calls[row["key"]] = {
+                "scrip_code": row["code"], "entry_on": row["entry_on"],
+                "entry_price": row["entry"], "qty": slot / float(row["entry"]),
+            }  # fmt: skip
+        elif row.get("event") == "closed" and row["key"] in calls:
+            calls[row["key"]] |= {
+                "exit_on": row["exit_on"], "exit_price": row["exit"],
+                "net_inr": float(row["net"]) * slot,
+            }  # fmt: skip
+    if not calls:
+        return None
+    book = drift_book(calls.values(), latest)
+    note = (
+        f"Rs 1 lakh in {SLOTS} slots, each call held 60 sessions (about 3 months): "
+        f"{book['taken']} taken, {book['skipped_full']} skipped with every slot full. Includes "
+        f"Rs {book['open_inr']:+,.0f} on open trades at the latest close. Paper only."
+    )
+    if book["unpriced"]:
+        note += f" {book['unpriced']} open trades had no price and count as zero."
+    row = _row(
+        "Convergence", book["closed"], book["won"], book["open"],
+        book["closed_inr"] + book["open_inr"], CAPITAL,
+        nifty_move(nifty, date.fromisoformat(book["start"]), as_of), CONVERGENCE_CALLS_NEEDED,
+        book["results"], note,
+    )  # fmt: skip
+    done = sum(1 for c in calls.values() if "exit_on" in c)
+    passed = report.get("repeat") or {}
+    if passed.get("status") == "passed":
+        slipped = "" if passed.get("holds") else ", but it has since slipped below the bar"
+        row["verdict"] = f"Bar PASSED: a proposal, not an order{slipped}"
+    elif done < CONVERGENCE_CALLS_NEEDED:
+        row["verdict"] = _verdict(done, CONVERGENCE_CALLS_NEEDED, None, "paper calls closed")
+    else:
+        row["verdict"] = f"Not passing its bar: {done} paper calls closed"
+    return row
 
 
 def core_index_inr(
@@ -270,6 +329,8 @@ def build(
     as_of: date,
     now: datetime,
     hedged_rows: Sequence[Mapping[str, Any]] = (),
+    convergence: Sequence[Mapping[str, Any]] = (),
+    convergence_report: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     calls = ed.positions(ledger).values()
     book = drift_book(calls, latest)
@@ -310,6 +371,9 @@ def build(
             paper_closed, DRIFT_CALLS_NEEDED, row["ahead"], "paper calls closed"
         )  # its own lead, not Drift's (until 2026-12-23 it copied Drift's verdict)
         out.append(row)
+    trial = convergence_row(convergence, convergence_report or {}, latest, nifty, as_of)
+    if trial is not None:
+        out.append(trial)
     margin_note = (
         "Per lot. The Rs 1 lakh figure uses Rs 3 lakh of margin: what one lot needs on an expiry "
         "day by NSE's risk file (Rs 2.1-2.5 lakh on other days). A sudden 3% Nifty move would cost "
@@ -361,7 +425,8 @@ def run(now: datetime | None = None) -> dict[str, Any]:
     latest = {str(k): float(v) for k, v in panels.close.ffill().iloc[-1].items()}
     board = build(
         ed.read_ledger(), _read_rows(OPTION_LEDGER), latest, panels.nifty, panels.sessions[-1], now,
-        [r for r in _read_rows(HEDGED_LEDGER) if "net_inr" in r],
+        [r for r in _read_rows(HEDGED_LEDGER) if "net_inr" in r], _read_rows(CONVERGENCE_LEDGER),
+        json.loads(CONVERGENCE_REPORT.read_text("utf-8")) if CONVERGENCE_REPORT.exists() else {},
     )  # fmt: skip
     BOARD.parent.mkdir(parents=True, exist_ok=True)
     scratch = BOARD.with_suffix(".tmp")
