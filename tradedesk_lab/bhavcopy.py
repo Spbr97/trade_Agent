@@ -49,7 +49,7 @@ STORE = OUTPUT / "bhavcopy"
 DB = ROOT / "data" / "tradedesk.duckdb"
 NIFTY = "NSE_40000001"
 FIRST = date(2015, 9, 1)
-SERIES = ("EQ", "BE", "BZ")  # mainboard equity; SME (SM/ST), bonds, ETFs and the rest are left out
+SERIES = ("EQ", "BE", "BZ")  # mainboard; EQ holds funds too (ISIN INF...). SME, bonds are left out
 FIELDS = ["day", "symbol", "series", "isin", "open", "high", "low", "close", "prevclose",
           "volume", "turnover"]  # fmt: skip
 OLD_URL = (

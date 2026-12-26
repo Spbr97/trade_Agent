@@ -33,15 +33,17 @@ def test_only_companies_missing_today_are_read_under_their_latest_name(tmp_path:
     saved(tmp_path, date(2024, 1, 1), [("OLD", "EQ", "INE1"), ("BEFORE", "EQ", "INE2")])
     saved(tmp_path, date(2024, 1, 3), listed)
     saved(tmp_path, date(2027, 1, 4), listed)  # after the last day of the check
-    rows, links = vs.vanished_rows(["TODAY"], CHANGES, tmp_path)
+    rows, links, value = vs.vanished_rows(["TODAY"], CHANGES, tmp_path)
     assert rows["name"].tolist() == ["GONE", "GONE"]  # no renamed survivor, fund or entitlement
     assert rows["symbol"].tolist() == ["BEFORE", "GONE"] and links == []
+    assert sorted(value.columns) == ["GONE", "TODAY"]  # shares only, each under one name
+    assert value["TODAY"].to_dict() == {date(2024, 1, 1): 1e8, date(2024, 1, 3): 1e8}
 
 
 def test_a_rename_the_exchange_never_listed_is_found_by_its_isin(tmp_path: Path):
     saved(tmp_path, date(2024, 1, 1), [("RUCHI", "EQ", "INE9"), ("GONE", "EQ", "INE2")])
     saved(tmp_path, date(2024, 1, 2), [("PATANJALI", "EQ", "INE9"), ("GONE", "EQ", "INE2")])
-    rows, links = vs.vanished_rows(["PATANJALI"], [], tmp_path)
+    rows, links, _ = vs.vanished_rows(["PATANJALI"], [], tmp_path)
     assert links == [("RUCHI", "PATANJALI", date(2024, 1, 2))]
     assert set(rows["name"]) == {"GONE"}
     deal = [{"symbol": "RUCHI", "day": date(2024, 1, 1)}]
@@ -153,6 +155,20 @@ def test_a_listed_share_the_store_holds_in_part_is_read_from_the_exchange_and_st
     assert "TODAY" not in p.close.columns and len(p.close.columns) == 11
     (call,) = vs.calls_of(p, {"TODAY": "TODAY", **codes}, deals, stakes, []).to_dict("records")
     assert call["code"] == codes["TODAY"] and call["day"] == DAYS[BUY]
+
+
+def test_a_later_split_does_not_make_a_share_look_untraded():
+    study, (deals, stakes) = study_panels(), evidence("TODAY")
+    thin = nl.Panels(study.open, study.high, study.close, study.volume.assign(TODAY=1e5))
+    codes = {"OLD": "TODAY", "TODAY": "TODAY"}  # a later 1:10 split leaves Rs 1 crore of the 10
+    assert vs.calls_of(thin, codes, deals, stakes, []).empty
+    value = pd.DataFrame({"OLD": 1e8, "TODAY": np.nan, "S1": 1e8}, index=DAYS)
+    value.iloc[20:, :2] = [np.nan, 1e8]  # renamed on session 20
+    p = vs.with_traded_value(thin, value, {**codes, "S1": "S1", "GOLD": "S2"})
+    assert (p.close["TODAY"] * p.volume["TODAY"]).tolist() == pytest.approx([1e8] * len(DAYS))
+    assert p.volume["S2"].isna().all()  # a fund: no traded value, so never in the average
+    (call,) = vs.calls_of(p, codes, deals, stakes, []).to_dict("records")
+    assert call["code"] == "TODAY" and call["day"] == DAYS[BUY]
 
 
 def test_later_calls_belong_to_the_forward_trial():

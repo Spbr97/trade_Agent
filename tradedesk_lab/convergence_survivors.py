@@ -35,12 +35,17 @@ from now on. Fail: its lead counts as zero in every profit estimate until its fo
 as with the IPOs. The forward trial runs on unchanged either way. No other panel, window, hold or
 signal is tried. Reported, not judged: the study's own six-part bar on each panel, each year, C
 without its five best, and the calls that only C has.
-AMENDED 2026-12-26, before the run, having seen names, dates and counts (A 199 calls, B 205, C 208)
+AMENDED 2026-12-26, before the run, having seen names, dates and counts (A 199 calls, B 205, C 213)
 and never a return. The rule and the bar are as first written; the data are repaired. The exchange's
 rename list has gaps: a missing name whose ISIN a listed company carries later (8 of them), or whose
 daily moves are a listed share's own (11), is that share's old symbol and not a loss. Rights
 entitlements are not companies. EASEMYTRIP, MAXESTATES and TDPOWERSYS are listed today, but the
 store lacks 200 to 1,100 of their liquid sessions, so C reads them whole from the exchange's files.
+INDstocks divides old prices by later splits but not the old volumes, so close x volume understates
+every share that split later: 6% of the liquid share-days of 2021-22 fell under the Rs 5 crore floor
+for that alone, mostly shares that had since risen, which lowers the market average and flatters any
+lead over it. C takes each day's traded value from the exchange's files, funds left out: five more
+calls qualify and one of the study's moves six weeks earlier.
 WHAT IT CANNOT SAY. This is no second sample: the years and nearly all the calls are the study's. A
 fail shows its history was flattered; a pass does not prove the lead.
 
@@ -86,13 +91,15 @@ Changes = Sequence[tuple[str, str, date]]
 def vanished_rows(
     today: Iterable[str], changes: Changes, store: Path = bc.STORE,
     first: date = FILES_FROM, last: date = LAST_DAY,
-) -> tuple[pd.DataFrame, list[tuple[str, str, date]]]:  # fmt: skip
+) -> tuple[pd.DataFrame, list[tuple[str, str, date]], pd.DataFrame]:  # fmt: skip
     """Daily rows, under the company's latest name, of every share whose name is not in `today`, and
     the renames the exchange's own list lacks: a missing name whose ISIN a listed name carries later
     is that company's old symbol, not a loss. Funds (ISIN INF...) and rights entitlements, which
-    trade for a few days before a rights issue (security type 20), are left out."""
+    trade for a few days before a rights issue (security type 20), are left out. With them, close x
+    volume of every share each day, a row a day and a column a name."""
 
     known, olds, funds, parts = set(today), {old for old, _, _ in changes}, set(), []
+    value: dict[date, pd.Series] = {}
     seen: dict[str, dict[str, date]] = defaultdict(dict)  # ISIN -> each name -> its first day
     for path in sorted((store / "raw").glob("*/*.csv.gz")):
         day = date.fromisoformat(path.name[:10])
@@ -103,6 +110,7 @@ def vanished_rows(
         rows["name"] = [bc.canonical(s, day, changes) if s in olds else s for s in rows["symbol"]]
         fund, rights = rows["isin"].str.startswith("INF"), rows["isin"].str[7:9] == "20"
         funds |= set(rows.loc[fund | rights, "name"])
+        value[day] = (rows["close"] * rows["volume"]).groupby(rows["name"]).max()
         for isin, name in zip(rows["isin"], rows["name"], strict=True):
             if isin:
                 seen[isin].setdefault(name, day)
@@ -113,7 +121,8 @@ def vanished_rows(
         if old not in known | funds and new in known and names[new] > names[old]
     ]  # fmt: skip
     frame = pd.concat(parts, ignore_index=True)
-    return frame[~frame["name"].isin(funds | {old for old, _, _ in links})], links
+    frame = frame[~frame["name"].isin(funds | {old for old, _, _ in links})]
+    return frame, links, pd.DataFrame(value).T.drop(columns=sorted(funds))
 
 
 def same_shares(listed: pd.DataFrame, added: pd.DataFrame, traded: pd.DataFrame) -> dict[str, str]:
@@ -152,6 +161,20 @@ def with_vanished(
         panels[k] = pd.concat([getattr(p, k).reindex(columns=p.close.columns), added], axis=1)
     return (nl.Panels(**panels), {c[cut:]: c for c in gone},
             {c[cut:]: listed for c, listed in same.items()}, traded[gone])  # fmt: skip
+
+
+def with_traded_value(p: nl.Panels, value: pd.DataFrame, names: Mapping[str, str]) -> nl.Panels:
+    """The panels with every volume restated so that close x volume is what the exchange's file says
+    was traded that day, whatever split came later. `names` maps each name a share has had to its
+    column, today's name last. A column without a name there (a fund, a share still on the SME
+    platform) has no value, so it is not liquid."""
+
+    found: dict[str, pd.Series] = {}
+    for name, code in names.items():
+        if name in value.columns:
+            found[code] = value[name].combine_first(found[code]) if code in found else value[name]
+    traded = pd.DataFrame(found).reindex(index=p.close.index, columns=p.close.columns)
+    return nl.Panels(p.open, p.high, p.close, traded / p.close)
 
 
 def without(p: nl.Panels, codes: Iterable[str]) -> nl.Panels:
@@ -238,13 +261,15 @@ def main() -> None:
     calls = {"A": calls_of(p, codes, deals, stakes, figures)}
     if len(calls["A"]) != STUDY_CALLS:
         print(f"NOTE: A has {len(calls['A'])} calls, the study had {STUDY_CALLS}", flush=True)
-    rows, links = vanished_rows(set(codes) - set(CUT_SHORT), changes)
+    rows, links, value = vanished_rows(set(codes) - set(CUT_SHORT), changes)
     changes = sorted([*changes, *links], key=lambda c: c[2])
     everything, gone, same, traded = with_vanished(
         without(p, [codes[n] for n in CUT_SHORT]), rows,
         ds.canonical_actions(bc.actions_from_db(), changes),
     )  # fmt: skip
     codes = {**same, **codes}
+    old_names = {old: codes[new] for old, new, _ in links}
+    everything = with_traded_value(everything, value, {**old_names, **codes, **gone})
     deals = renamed(deals, changes, "day")
     stakes, figures = renamed(stakes, changes, "published"), renamed(figures, changes, "published")
     calls["B"] = calls_of(p, codes, deals, stakes, figures)
