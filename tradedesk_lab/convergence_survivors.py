@@ -49,6 +49,17 @@ calls qualify and one of the study's moves six weeks earlier.
 WHAT IT CANNOT SAY. This is no second sample: the years and nearly all the calls are the study's. A
 fail shows its history was flattered; a pass does not prove the lead.
 
+RESULT (2026-12-26, the one run, on 3c60532): PASSES all three parts. C has 213 calls: +7.00% a call
+after charges, 55% won, median +2.3%, profit 2.32 times loss; over the market +4.92% a call, +5.46%
+by entry week, t 3.03, halves +5.9% and +4.6%; +5.3% a call without its five best. A t 3.28, B 3.03.
+A recount from the exchange's raw files, by separate code that uses nothing of this repo, finds the
+same +7.00%, +4.99% a call over the market and t 3.08, and passes too. The 15 calls only C has make
++11.2% with 7 won: STLTECH (+90%) and TARIL (+57%) carry them.
+By year, net a call: 2022 -3.4% (16 calls), 2023 +17.3% (33), 2024 +5.1% (70), 2025 +3.7% (58),
+2026 +5.7% (31). Since January 2024 the 159 calls make +4.7%, 48% won, profit 1.8 times loss.
+So missing companies did not make the lead. It still rests on the years its signals were picked in,
+and only the forward trial can prove it.
+
     python -m tradedesk_lab.convergence_survivors
 """
 
