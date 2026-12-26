@@ -583,6 +583,8 @@ def trial_progress_lines(today: date, *, root: Path = Path(".")) -> list[str]:
 
     lines = ["Trials (paper) - progress to each fixed bar:"]
     for row in _json(root / REPORTS / "money_board.json").get("rows") or []:
+        if row.get("name") in {label for label, *_ in LAB_TRIALS}:
+            continue  # its own line follows, with its bar
         verdict = str(row.get("verdict") or "")
         text = f"  {row.get('name')}: Rs {float(row.get('rupees') or 0):+,.0f} - {verdict}"
         found = re.search(r"Too early: (\d+) of (\d+) closed$", verdict)

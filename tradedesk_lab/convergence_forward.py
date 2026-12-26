@@ -22,8 +22,9 @@ other amounts are reported beside it and never decide it.
 
 ALSO REPORTED, NEVER JUDGED (added 2026-12-25): convergence_unscored.csv, the 40 calls entered from
 17 August to 8 November 2026, too late for convergence.py to score and too early for this trial.
-They were listed before any of their results was read and the last closes in early February 2027.
-28 of them were entered in October, so they are close to one bet: an early look, not a verdict.
+The rule alone picked them. Five had closed before the list was made and were inside an average of
+204 calls seen that morning, so those five are not a fresh look; 35 close by 20 January 2027, the
+last on 3 February. 28 were entered in October, close to one bet: an early look, not a verdict.
 
     python scripts/convergence_forward.py
 """
